@@ -21,7 +21,7 @@ function affinity(z,bank){
 function build(parts,personal){
  const {refs,anime,games,animation}=parts
  const gate=model([...refs.map(x=>({v:x.v,name:'游戏'})),...anime.map(x=>({v:x.v,name:'动漫'}))],parts.cache)
- const vectors=list=>[...new Map(list.filter(x=>x.z).map(x=>[x.z.slice(0,6).join(),x.z])).values()]
+ const vectors=list=>[...new Map(list.filter(x=>x.z&&!x.supplement).map(x=>[x.z.slice(0,6).join(),x.z])).values()]
  const vg=vectors([...games.characters,...games.unlabelled]),va=vectors(animation.characters)
  const learned=personal.filter(x=>x.z).map(x=>{
   const z=require('./fusion45.cjs').unpack(Buffer.from(x.z,'base64'))
@@ -41,7 +41,7 @@ function build(parts,personal){
   const delta=n=>mean(na,n)-mean(ng,n)
   // Coefficients calibrated on separate, class-balanced visual examples.
   let lead=Math.min(na.length,ng.length)>=32?
-    .29+4.92*signed+2.29*(a.gap-g.gap)+5.82*(a.raw-g.raw)+12.86*delta(1)+14.77*delta(8)+12.74*delta(32):
+    .29+4.92*signed+2.29*((a.routeGap??a.gap)-(g.routeGap??g.gap))+5.82*(a.raw-g.raw)+12.86*delta(1)+14.77*delta(8)+12.74*delta(32):
     10*signed+3*(a.gap-g.gap)+6*(a.sim-g.sim)
   const norm=Math.hypot(...z)
   if(norm>0){

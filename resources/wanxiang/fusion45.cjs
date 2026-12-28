@@ -77,7 +77,13 @@ function build(refs,e,feedback=[]){
   if(x.v)g.vs.push(x.v)
   if(x.z)g.zs.push(x.z)
  }
- const compareWorks=require('./evidence48.cjs').byWork([...e.characters,...(e.unlabelled||[])],cos)
+ const support=new Map()
+ for(const x of refs.concat(e.extra))support.set(x.name,(support.get(x.name)||0)+1)
+ const {byWork}=require('./evidence48.cjs')
+ const rows=[...e.characters,...(e.unlabelled||[])]
+ const compareWorks=byWork(rows,cos)
+ // Use the original bank for category confidence without another image inference.
+ const route=rows.some(x=>x.supplement)?byWork(rows.filter(x=>!x.supplement),cos,true):compareWorks
  function match(x,field,fn){
   if(!x)return null
   const all=[]
@@ -104,11 +110,25 @@ function build(refs,e,feedback=[]){
    boost(visual.work,Math.min(.14,visual.gap*.92))
    if(visual.score>.76&&visual.gap>.04)clue=visual
   }
+  let gate
+  if(details&&z){
+   gate=new Map(scores)
+   const prior=route===compareWorks?workEvidence:route(z)
+   for(const [name,hit] of prior)if(hit.original>0)gate.set(name,(gate.get(name)??base.scores[0].score-.2)+hit.original)
+  }
   if(workEvidence.size){
-   for(const [name,hit] of workEvidence)boost(name,hit.value)
+   const lead=[...workEvidence].sort((a,b)=>b[1].value-a[1].value)[0]
+   const count=support.get(base.name)||0
+   const candidate=base.scores.find(x=>x.name===lead[0])
+   const backed=candidate&&candidate.score>=base.scores[0].score-.10
+   const balance=!!(count<48&&workEvidence.has(base.name)||backed&&support.get(lead[0])<48&&lead[1].size>=4)
+   for(const [name,hit] of workEvidence){
+    if(!balance)hit.value=hit.original
+    if(hit.value>0)boost(name,hit.value)
+   }
    const top=[...workEvidence.entries()].sort((a,b)=>b[1].value-a[1].value)
    const [work,hit]=top[0]
-   if(hit.role&&hit.best>.80&&hit.value-(top[1]?.[1].value||0)>.13)clue={work,role:hit.role}
+   if(hit.value>0&&hit.role&&hit.best>.80&&hit.value-(top[1]?.[1].value||0)>.13)clue={work,role:hit.role}
   }else if(cc&&cc.best>=.69&&cc.gap>=.055&&cc.score>=.61){
    boost(cc.work,Math.min(.48,(cc.score-.57)*1.45+cc.gap*.48))
    if(cc.score>.73)clue=cc
@@ -124,14 +144,18 @@ function build(refs,e,feedback=[]){
   if(nearby.length&&nearby[0].s>.05){
    const {row,s}=nearby[0],conflict=nearby.find(x=>x.row.work!==row.work)
    if(s-(conflict?.s||0)>.03){
-    boost(row.work,Math.min(.48,s*1.22));learned=true
+    const gain=Math.min(.48,s*1.22)
+    boost(row.work,gain);learned=true
+    if(gate)gate.set(row.work,(gate.get(row.work)??base.scores[0].score-.2)+gain)
     if(row.role&&s>.22)clue=row
    }
   }
   if(direct){scores.set(direct.work,10);clue=direct;learned=true}
   const [[name,top],[second,next]]=[...scores].sort((a,b)=>b[1]-a[1])
+  if(gate&&direct)gate.set(direct.work,10)
+  const prior=gate?[...gate.values()].sort((a,b)=>b-a):null
   const role=clue?.work===name?clue.role:''
-  return {...(details?{top,identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,references:workEvidence.get(name)?.n||0,closeWork:!direct&&top-next<.06,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
+  return {...(details?{top,routeGap:prior?prior[0]-prior[1]:undefined,minority:!direct&&support.get(base.name)<48&&base.name!==name&&base.name!==second?base.name:'',identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,limited:(support.get(name)||0)<32,references:workEvidence.get(name)?.n||0,closeWork:!direct&&top-next<.06,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
  }
 }
 module.exports={build,evidence,cos,unpack}

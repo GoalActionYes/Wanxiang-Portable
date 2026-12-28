@@ -34,7 +34,7 @@ function build(parts,personal=[],scope='auto'){
   const kind=anim?'动漫':'游戏',alternate=anim?'游戏':'动漫'
   const uncertain=!!other&&!first.exact&&Math.abs(lead)<1.45
   const cross=uncertain&&other.gap>.04&&!first.role
-  return {...first,kind,uncertain,third:uncertain?(cross?first.second:other.name):'',thirdKind:cross?kind:alternate,second:cross?other.name:first.second,secondKind:cross?alternate:kind,
+  return {...first,kind,uncertain,third:uncertain?(cross?first.second:other.name):(first.minority||''),thirdKind:cross||!uncertain?kind:alternate,second:cross?other.name:first.second,secondKind:cross?alternate:kind,
    high:first.exact||first.high&&(!other||Math.abs(lead)>1.6)}
  }
  predict.hasRoles=!!(game&&(games.unlabelled.length||games.characters.some(x=>x.z))||show&&animation.characters.some(x=>x.z)||personal.some(x=>x.z))

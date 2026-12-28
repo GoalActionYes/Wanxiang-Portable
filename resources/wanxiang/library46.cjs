@@ -29,7 +29,7 @@ function install(c,rows,target=file(c)){
  }finally{db.close()}
 }
 // Never use the query path to select a work. Keys only exclude the query and stale references.
-function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite')){
+function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite')){
  const shield=A.rules(c),extra=[],anime=[],characters=[],seen=new Set(),samples=new Map()
  const banned=new Set([...skip].map(k=>k.toLowerCase()))
  const safe=k=>!banned.has(k.toLowerCase())&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
@@ -40,9 +40,11 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
    for(const x of db.prepare('select * from sample limit 2000').iterate())samples.set(x.k,x)
    db.close();db=null
   }
-  if(additional&&fs.existsSync(additional)){
-   db=new DatabaseSync(additional,{readOnly:true})
-   for(const x of db.prepare('select * from sample limit 2000').iterate())if(!samples.has(x.k))samples.set(x.k,{...x,roleOnly:true})
+  for(const path of [additional,supplement]){
+   if(!path||!fs.existsSync(path))continue
+   db=new DatabaseSync(path,{readOnly:true})
+   for(const x of db.prepare('select * from sample limit 2000').iterate())if(!samples.has(x.k))samples.set(x.k,{...x,roleOnly:true,supplement:path===supplement})
+   db.close();db=null
   }
   if(!fs.existsSync(p.join(c.data,'图库索引.sqlite')))return {extra,anime,characters}
   photos=new DatabaseSync(p.join(c.data,'图库索引.sqlite'),{readOnly:true})
@@ -61,7 +63,7 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
       if(x.anime)anime.push(item)
       else extra.push(item)
      }
-     characters.push({role:x.role,work:x.work,v:x.roleOnly?null:v,z,anime:!!x.anime})
+     characters.push({supplement:!!x.supplement,role:x.role,work:x.work,v:x.roleOnly?null:v,z,anime:!!x.anime})
     }
    }
    const name=animeTitle(r.rel)
