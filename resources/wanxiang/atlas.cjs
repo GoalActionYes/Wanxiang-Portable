@@ -1,12 +1,12 @@
 'use strict'
 const fs=require('fs'),p=require('path')
-module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,resume,choose,recycleShell}){
+module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,resume,choose,recycleShell,journey}){
  const file=p.join(data,'图库索引.sqlite'),likes=p.join(data,'图库收藏.json')
  const pane=document.createElement('section')
  pane.id='atlas';pane.hidden=true
  $('#home').append(pane)
  pane.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,"atlas-panel.css"),"utf8")}${fs.readFileSync(p.join(__dirname,"atlas-duo.css"),"utf8")}</style> <header><label>${ic('search')}<input id="atSearch" maxlength="120" placeholder="搜文件、标签或描述画面" autocomplete="off"><kbd>Ctrl K</kbd></label><div id="atAI"><button id="atWords" title="输入中文画面描述后点击，或按回车">描述找图</button><button id="atSimilar" title="从本机选择参考图，不上传">以图搜图</button></div><button id="atSync" title="核对 素材盘图片并更新本地索引">${ic('sync')} 立即同步</button></header>
- <div class="atRow" id="atTools"><h1>万象图库</h1><span id="atCount"></span>
+ <div class="atRow" id="atTools"><button id="atGroup42" title="将含 3 至 500 张图片的子文件夹合为图集">图集</button><button id="atSingle42">单图</button><button id="atExit42" hidden>返回图集</button><button id="atResume42" hidden>继续</button><h1>万象图库</h1><span id="atCount"></span>
  <button id="atAll" class="on">全部图片</button><button id="atFav">${ic('heart')} 收藏 <span></span></button>
  <div class="spacer"></div>
  <button id="atCompare" title="对比当前列表，或先点整理勾选两张以上">双图对比</button><button id="atQuick" title="按当前筛选顺序逐张整理">快速整理</button><button id="atTidy" title="勾选多张图片，确认后移入 Windows 回收站">整理</button><button id="atPanelSwitch" aria-controls="atPanel" aria-expanded="true" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></svg>标签栏</button>
@@ -88,6 +88,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   }
  })
  function compare(){
+  if(covers.size&&idx<0){tell('请先切换单图模式再对比');return}
   if(!job?.connected||builder||loading||queryTimer||debounce||quick||quickBusy||tidy.busy||roleSaving||duo.active)return tell('请等图片加载完成后再对比')
   const selected=tidy.picking?tidy.selection:null
   if((selected||ids).length<2)return tell('请至少选两张图片')
@@ -116,6 +117,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   }
   let payload={kind:'quick',action,seq}
   if(action==='begin'){
+   if(covers.size){tell('请先切换单图模式再开始整理');return}
    if(!ids.length){tell('没有可整理的图片');return}
    if(tidy.picking){tell('请先退出批量整理');return}
    payload.ids=Array.from(ids.subarray(Math.max(0,idx)))
@@ -493,6 +495,19 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  tagDialog.oncancel=e=>{if(tagSaving)e.preventDefault()}
  tagRemove.onclick=()=>writeTags('remove')
  tagSave.onclick=()=>writeTags(tagRows.length?'add':'create')
+ let album='',work='',single=false,covers=new Map(),jumpRel='',returnY=null,oldScroll=0,groupY=null
+ const grouping=$('#atGroup42'),singles=$('#atSingle42'),exit=$('#atExit42'),resumePic=$('#atResume42')
+ function resetFolder(){
+  album='';work='';jumpRel='';returnY=null;groupY=null
+ }
+ function leaveFolder(){
+  if(album){album='';returnY=oldScroll}else work=''
+  jumpRel='';query()
+ }
+ exit.onclick=leaveFolder
+ grouping.onclick=()=>{single=false;if(album)leaveFolder();else query()}
+ singles.onclick=()=>{single=true;query()}
+ resumePic.onclick=()=>{jumpRel=journey.album(album)?.rel||'';query()}
  function query(){
   clearTimeout(debounce);debounce=0
   if(duo.active||!job||!meta||tidy.busy||quickBusy||quick)return
@@ -500,7 +515,15 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   clearTimeout(delay);delay=0;loading=true;message('查找中…')
   const params=filters.params()
   referenceUI(params)
-  send({kind:'query',seq:++seq,...params,favs:liked?[...fav]:null,ranked,q:ranked?'':search.value})
+  let q=ranked?'':search.value.trim().replace(/阮[·・ ]梅/g,'阮梅').replace(/星铁|崩坏[：:]星穹铁道/g,'星穹铁道')
+  const grouped=!(album||single||liked||ranked||q||params.tagIds?.length||params.aiTags?.length||params.ai||params.rating||params.mode)
+  if(grouped&&groupY!=null){returnY=groupY;groupY=null}
+  if(!grouped&&!single&&!album&&covers.size&&groupY==null)groupY=scroll.scrollTop
+  grouping.classList.toggle('on',grouped);singles.classList.toggle('on',!grouped)
+  exit.hidden=!album&&!work;exit.textContent=album?'← '+p.basename(album):'× '+work.split('|')[0]
+  exit.title=album||work
+  resumePic.hidden=!album||!journey.album(album)||!!q
+  send({kind:'query',seq:++seq,...params,favs:liked?[...fav]:null,ranked,q,album,work,grouped,jumpRel})
  }
  function receive(m){
   if(m.editedTags){tagsSaved(m);return}
@@ -532,7 +555,8 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
    const buf=Buffer.from(m.layout,'base64')
    ids=new Int32Array(m.count);ratios=new Uint16Array(m.count)
    for(let i=0;i<m.count;i++){ids[i]=buf.readUInt32LE(i*6);ratios[i]=buf.readUInt16LE(i*6+4)}
-   $('#atCount').textContent=fmt(ids.length)+' 张'
+   covers=new Map((m.covers||[]).map(a=>[a.key,a]))
+   $('#atCount').textContent=covers.size?fmt(covers.size)+' 套 · '+fmt(ids.length-covers.size)+' 张散图':fmt(ids.length)+' 张'
    $('#atEmpty').hidden=!!m.count
    $('#atEmpty').textContent=liked&&!fav.size?'点图片上的爱心，收藏喜欢的图片。':'没有匹配的图片，试试清除筛选。'
    if(!builder)message(ranked?resultLabel:stamp)
@@ -542,6 +566,8 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
     scroll.scrollTop=i<0?anchor.top:Math.max(0,ys[i]-anchor.offset)
     anchor=null;render()
    }
+   if(returnY!=null){scroll.scrollTop=returnY;returnY=null;render()}
+   if(jumpRel){const pos=ids.indexOf(m.target);jumpRel='';if(pos>=0)show(pos);else tell('原图片不在当前结果中')}
    if(afterTrash){const next=ids.indexOf(afterTrash);afterTrash=null;if(next>=0)show(next)}
    return
   }
@@ -556,6 +582,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   }
  }
  function reset(){
+  resetFolder()
   leaveAI();filters.clear()
   search.value='';$('#atMode').value=$('#atSrc').value='';$('#atSort').value='recent';query()
  }
@@ -625,6 +652,13 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
     el=document.createElement('article');el.dataset.atid=id;el.dataset.index=i
     el.style.cssText='transform:translate('+xs[i]+'px,'+ys[i]+'px);width:'+width+'px;height:'+hs[i]+'px'
     el.innerHTML=`<button class="atImage" aria-label="查看大图"><img decoding="async" alt=""><span></span><b class="atScore" hidden></b><b class="atRoleBadge" hidden></b></button><button class="atMark" aria-label="选择图片" title="选择图片"></button><button class="atHeart" aria-label="收藏">${ic('heart')}</button>`
+    const pack=covers.get(id)
+    if(pack){
+     el.classList.add('isAlbum42')
+     const label=document.createElement('strong');label.className='album42'
+     label.textContent=pack.n+' 张  ·  '+p.basename(pack.dir)
+     el.firstElementChild.append(label)
+    }
     tiles.set(id,el);wall.append(el)
     if(tiny.has(id))paint(el,{url:tiny.get(id)})
     decorate(el,id)
@@ -633,7 +667,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   }
   for(const [id,el] of tiles)if(!needed.has(id)){el.remove();tiles.delete(id)}
   upcoming={kind:'window',seq,meta,ids:visible.concat(more)}
-  if(!delay&&!quickBusy)delay=setTimeout(()=>{delay=0;send(upcoming)},35)
+  if(!delay&&!quickBusy)delay=setTimeout(()=>{delay=0;send(upcoming)},12)
  }
 
  function caption(){
@@ -660,6 +694,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   const snapshot=token
   const image=detached=new Image()
   image.onload=()=>{if(snapshot!==token)return;clearTimeout(timeout);$('#atError').hidden=true;large.src=m.url;photo.classList.remove('pending');detached=null
+   if(album&&!quick&&info.get(current())){journey.seen(album,info.get(current()).rel,idx+1,ids.length);resumePic.hidden=false}
    if(m.preview)$('#atHead span').textContent+=' · 预览'
   }
   image.onerror=()=>{if(snapshot===token){big.delete(current());$('#atError').hidden=false;detached=null}}
@@ -756,6 +791,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   const k=e.key
   if(tidy.busy||replaceDialog.open)return true
   if(quickBusy){e.preventDefault();return true}
+  if(idx<0&&k==='Escape'&&album&&!tidy.picking){e.preventDefault();leaveFolder();return true}
   if(idx<0&&k==='Escape'&&tidy.picking){tidy.clear();e.preventDefault();return true}
   if(k==='Delete'&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.shiftKey&&!e.metaKey&&(idx>=0||tidy.picking)&&!(ui.activeElement?.matches('input,select'))){
    e.preventDefault();if(idx>=0)removeCurrent();else tidy.ask();return true
@@ -855,6 +891,12 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   if(!el||quickBusy)return
   const card=el.closest('[data-atid]'),act=el.dataset.act
   if(card){
+   if(loading)return
+   const pack=covers.get(+card.dataset.atid)
+   if(pack){
+    if(tidy.picking){tell('请切换单图后选择图片');return}
+    oldScroll=scroll.scrollTop;album=pack.dir;query();return
+   }
    if(el.classList.contains('atHeart'))toggle(+card.dataset.atid)
    else if(tidy.picking||el.classList.contains('atMark'))tidy.pick(+card.dataset.atid)
    else show(+card.dataset.index)
@@ -876,7 +918,14 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  })
  large.onclick=zoom
  large.onerror=()=>{if(idx>=0&&large.hasAttribute('src'))$('#atError').hidden=false}
- scroll.addEventListener('scroll',()=>{if(!frame)frame=requestAnimationFrame(render)},{passive:true})
+ let fastTimer
+ function queuePaint(){
+  if(frame||pane.hidden)return
+  frame=requestAnimationFrame(()=>{clearTimeout(fastTimer);render()})
+  fastTimer=setTimeout(()=>{cancelAnimationFrame(frame);render()},24)
+ }
+ scroll.addEventListener('scroll',queuePaint,{passive:true})
+ scroll.addEventListener('wheel',queuePaint,{passive:true})
  const resizeSoon=()=>{clearTimeout(resize);resize=setTimeout(()=>{if(!pane.hidden&&ids.length)layout(true)},130)}
  new ResizeObserver(()=>{if(lastWidth!==wall.clientWidth)resizeSoon()}).observe(wall)
  $('#atSize').oninput=resizeSoon
@@ -887,5 +936,10 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  $('#atAll').onclick=()=>{liked=false;favUI();reset()}
  $('#atClear').onclick=reset;$('#atSync').onclick=sync
  window.addEventListener('beforeunload',()=>{killAI();stop();if(builder)builder.kill()})
- return {key,close,get opened(){return !pane.hidden}}
+ return {key,close,go(m){
+  resetFolder();liked=false;leaveAI();filters.clear();search.value=m.q||''
+  $('#atMode').value=$('#atSrc').value='';$('#atSort').value='recent'
+  work=m.work||'';album=m.album||'';jumpRel=m.rel||'';single=!!jumpRel&&!album
+  if(pane.hidden)open();else query()
+ },get opened(){return !pane.hidden}}
 }

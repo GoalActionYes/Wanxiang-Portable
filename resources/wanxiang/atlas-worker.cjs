@@ -114,6 +114,32 @@ function facets(m){
   src?db.prepare('select l.tid,count(*) n from effective l join pic p on p.id=l.pid where p.src=? group by l.tid').all(src).map(x=>[x.tid,x.n]):custom.tags.map(t=>[t.id,t.n])
  send({facets:true,src,auto,list})
 }
+let packs,groupedAll
+function albums(){
+ if(packs)return packs
+ const groups=new Map(),byId=new Map()
+ const cached=p.join(data,'图库分组42.json'),st=fs.statSync(file),version=st.size+'-'+st.mtimeMs
+ try{
+  const saved=JSON.parse(fs.readFileSync(cached,'utf8'))
+  if(saved.version===version){
+   for(const a of saved.list)for(const id of a.items)byId.set(id,a)
+   return packs=byId
+  }
+ }catch{}
+ for(const row of db.prepare('select id,rel from pic').iterate()){
+  const dir=p.dirname(row.rel)
+  if(!dir.includes(p.sep))continue
+  let a=groups.get(dir)
+  if(!a)groups.set(dir,a={dir,items:[]})
+  a.items.push(row.id)
+ }
+ for(const a of groups.values())if(a.items.length>=3&&a.items.length<=500)for(const id of a.items)byId.set(id,a)
+ try{
+  const list=[...new Set(byId.values())]
+  fs.writeFileSync(cached+'.part',JSON.stringify({version,list}));fs.renameSync(cached+'.part',cached)
+ }catch{}
+ return packs=byId
+}
 function search(m){
  serial=m.seq;pending=[]
  const args=[],conditions=[]
@@ -149,6 +175,15 @@ function search(m){
    args.push(parseInt(m.rating,10))
   }
  }
+ if(m.album){
+  conditions.push('id in (select value from json_each(?))')
+  args.push(JSON.stringify([...albums().values()].find(a=>a.dir===m.album)?.items||[]))
+ }
+ if(m.work){
+  const ws=m.work.split('|')
+  conditions.push('('+ws.map(()=>"(instr(words,?) or instr(rel,?))").join(' or ')+')')
+  for(const word of ws)args.push(word,word)
+ }
  if(m.ranked){conditions.push("id in (select value from json_each(?))");args.push(JSON.stringify(m.ranked))}
  if(m.src){conditions.push('src=?');args.push(m.src)}
 
@@ -170,11 +205,30 @@ function search(m){
  for(const word of m.q.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0,12)){
   conditions.push("(instr(coalesce((select words from rewritten where pid=pic.id),words) || ' ' || "+field+",?)>0 or id in (select pid from people where decision>0 and not exists(select 1 from changes c where c.pid=people.pid and c.tid=people.tid) and instr(lower(name),?)>0))");args.push(word,word)
  }
+ const grouped=m.grouped
+ if(grouped&&!conditions.length&&m.sort==='recent'&&groupedAll){send({seq:serial,...groupedAll});return}
+ const albumsById=grouped?albums():null,used=new Set(),covers=[]
  const sql='select id,w,h from pic '+(conditions.length?'where '+conditions.join(' and '):'')+' order by '+(m.sort==='rating'&&ratings.ready?'(select score from rated where rated.id=pic.id) desc,at desc,id desc':m.sort==='name'?'rel collate nocase':m.sort==='old'?'at,id':'at desc,id desc')
- if(!conditions.length&&m.sort==='recent'&&all){send({seq:serial,...all});return}
+ if(!m.jumpRel&&!grouped&&!conditions.length&&m.sort==='recent'&&all){send({seq:serial,...all});return}
  const buf=Buffer.allocUnsafe(stats.count*6)
  let n=0
+ if(grouped&&!conditions.length&&m.sort==='recent'&&all){
+  const src=Buffer.from(all.layout,'base64')
+  for(let i=0;i<src.length;i+=6){
+   const key=src.readUInt32LE(i),a=albumsById.get(key)
+   if(a){if(used.has(a.dir))continue;used.add(a.dir);covers.push({key,dir:a.dir,n:a.items.length})}
+   buf.writeUInt32LE(key,n);buf.writeUInt16LE(src.readUInt16LE(i+4),n+4);n+=6
+  }
+  groupedAll={covers,layout:buf.subarray(0,n).toString('base64'),count:n/6}
+  send({seq:serial,...groupedAll});return
+ }
  for(const x of db.prepare(sql).iterate(...args)){
+  const a=albumsById?.get(x.id)
+  if(a){
+   if(used.has(a.dir))continue
+   used.add(a.dir)
+   covers.push({key:x.id,dir:a.dir,n:a.items.length})
+  }
   buf.writeUInt32LE(x.id,n)
   buf.writeUInt16LE(Math.max(1,Math.min(65535,Math.round((x.w&&x.h?x.h/x.w:1.18)*1000))),n+4);n+=6
  }
@@ -187,9 +241,9 @@ function search(m){
    buf.writeUInt32LE(id,n);buf.writeUInt16LE(matched.get(id),n+4);n+=6
   }
  }
- const result={layout:buf.subarray(0,n).toString('base64'),count:n/6}
- if(!conditions.length&&m.sort==='recent')all=result
- send({seq:serial,...result})
+ const result={covers,layout:buf.subarray(0,n).toString('base64'),count:n/6}
+ if(!grouped&&!conditions.length&&m.sort==='recent')all=result
+ send({seq:serial,...result,target:m.jumpRel?db.prepare("select id from pic where rel=?").get(m.jumpRel)?.id:undefined})
 }
 async function load(id,full=false){
  const r=get(id),abs=location(r),key=(r.fid||r.rel)+'|'+r.at+'|'+r.w+'x'+r.h

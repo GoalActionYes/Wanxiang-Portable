@@ -4,10 +4,15 @@ const fs=require('node:fs'),path=require('node:path'),{createHash}=require('node
 const root=wxRuntime.video
 const video=/\.(mp4|webm|m4v|mov|mkv|avi|wmv|flv|mpg|mpeg|ts|m2ts)$/i
 async function scan(){
+ const cfg=JSON.parse(process.env.WANXIANG_PROFILE)
+ if(!cfg.video)return new Map()
  if(!wxRuntime.online('video'))throw Error('offline')
+ const ledger=require('./inventory.cjs'),protectedRoots=ledger.rules(cfg)
+ const excluded=f=>protectedRoots.some(x=>ledger.contains(x,f))
  const dirs=[root],result=new Map()
  while(dirs.length){
   const dir=dirs.pop()
+  if(excluded(dir))continue
   for(const entry of await fs.promises.readdir(dir,{withFileTypes:true})){
    if(entry.isSymbolicLink()||entry.name.startsWith('.')||entry.name.startsWith('~'))continue
    const f=path.join(dir,entry.name)
@@ -17,6 +22,24 @@ async function scan(){
    result.set(id,{id,type:'video',folder:f,title:path.parse(entry.name).name,fmt:path.extname(f).slice(1).toUpperCase(),
     where:path.relative(root,dir)||'视频',kind:'本地视频',status:'unknown',n:0})
   }
+ }
+ const file=path.join(cfg.data,'迁移预览.sqlite')
+ if(cfg.image&&wxRuntime.online('image')&&fs.existsSync(file)){
+  const {DatabaseSync}=require('node:sqlite')
+  let db
+  try{
+   db=new DatabaseSync(file,{readOnly:true})
+   const snapshot=JSON.parse(db.prepare('select config from info where id=1').get()?.config||'[]')
+   if(snapshot[0]?.some(r=>r.kind==='image'&&r.dev===String(cfg.volumes.image)&&r.path===cfg.image)){
+    const items=db.prepare("select src,oldid,plan,stamp from file where kind='视频'").all()
+    for(const {src:f,oldid:id,plan,stamp} of items){
+     if(!video.test(f)||!ledger.contains(cfg.image,f)||excluded(f)||['只读保护','疑似项目','专用目录'].includes(plan))continue
+     if(result.has(id)){result.get(id).stamp=stamp;continue}
+     if(ledger.contains(root,f)||!/^film-[a-f0-9]{24}$/.test(id))continue
+     result.set(id,{id,type:'video',folder:f,title:path.parse(f).name,fmt:path.extname(f).slice(1).toUpperCase(),where:path.relative(cfg.image,path.dirname(f)),kind:'跨目录视频',stamp,status:'unknown',n:0})
+    }
+   }
+  }catch{}finally{db?.close()}
  }
  return result
 }

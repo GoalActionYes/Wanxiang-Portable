@@ -24,7 +24,7 @@ try{
 }
 const catalogFile=p.join(data,'漫画索引.json'),stock=JSON.parse(fs.readFileSync(p.join(wxRuntime.assets,'library.json'),'utf8'))
 const {decorate}=require('./names.cjs'),{readingState,sizes,lengthOf,createPicks}=require('./picks.cjs')
-let atlas,studio,hiddenCopies=new Map()
+let atlas,studio,discover,journey,folded=true,hiddenCopies=new Map()
 const editions=require('./editions.cjs'),verifiedPairs=wxRuntime.json('editions.json')
 const resolvePage=(id,name,n)=>editions.remap(hiddenCopies,id,name,n)
 const legacy=new Map(stock.filter(b=>!b.demo&&b.type!=='video'&&b.status!=='unknown').map(b=>[b.id,b.status]))
@@ -103,19 +103,19 @@ function tell(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout
 const marks={done:'已看',ongoing:'未看完',unknown:'没看过'}
 const peek=viewState.peek
 icons.home='M3 10l9-7 9 7v11h-7v-7h-4v7H3z'
-const labels={home:'今日选读',shelf:'漫画书架',art:'素材浏览',tags:'标签找图',clock:'最近阅读',heart:'我的收藏',video:'万象视频',demo:'离线试读'}
+const labels={home:'探索首页',shelf:'漫画馆',art:'素材浏览',tags:'标签找图',clock:'最近阅读',heart:'我的收藏',video:'万象影厅',demo:'离线试读'}
 let filter='all',nav='home',query='',sort='default',current=null,group='',format='',pageNum=1,lastPage=1
 let drive=null,refreshing=false,sourceHint='',videoBook=null
 const pageSize=72
 icons.art='M3 3h18v18H3z M3 16l6-6 5 5 3-3 4 4 M15 7h1';icons.tags='M3 4h9l9 9-8 8-10-10z M8 8h.1';icons.video='M3 5h13v14H3z M16 10l6-4v12l-6-4z'
-ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}</style>
+ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout42.css'),'utf8')}</style>
 <div id="home"><aside>
 <div class="brand"><span>${ic('book')}</span>万象藏馆</div><small>我的藏馆</small><button id="atlasOpen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 17 5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.25"/></svg>万象图库<i></i></button>
 ${Object.entries(labels).map(([k,v])=>`<button data-nav="${k}">${ic(k)}${v}<i></i></button>`).join('')}
 <div class="spacer"></div><button id="openInbox" title="打开漫画投放目录。每本书单独放一个文件夹，也可以放 ZIP、CBZ 或 PDF 文件。">${ic("plus")}新书投放箱</button><button id="archiveReview">归档核对</button><button id="inventoryOpen">${ic("disk")}迁移预览</button><button id="bopen">${ic("clock")}备份与恢复</button><div class="disk">${ic('disk')}<div><b>素材盘 · 漫画</b><div id="drive"></div></div><button id="refresh" title="重新检查目录">${ic('sync')}</button></div>
-<footer>万象藏馆　/　4.1.0</footer></aside>
+<footer>万象藏馆　/　4.2.0</footer></aside>
 <main><header><label>${ic('search')}<input id="q" placeholder="搜索书名、目录或格式" autocomplete="off"><kbd>Ctrl K</kbd></label><button id="titleHub">识别书名</button><button id="add">${ic('plus')}添加漫画</button></header>
-<div id="scroller"><div id="discover" hidden></div><div id="bookShelf"><div class="section"><h1></h1><span id="num"></span><select id="dim" title="分类方式"><option value="group">按目录</option><option value="series">按系列</option><option value="author">按作者</option><option value="circle">按社团</option><option value="review">按书名来源</option></select><select id="group" title="选择分类"></select><select id="length" title="篇幅"></select><select id="format" title="按格式筛选"><option value="">全部格式</option><option value="images">图片目录</option><option value="archive">ZIP / CBZ</option><option value="pdf">PDF</option></select><button id="reloadFilms" hidden>刷新视频</button><select id="order"><option value="default">默认排序</option><option value="added">最近新增</option><option value="recent">最近阅读</option><option value="title">书名排序</option><option value="pages">页数最多</option></select></div>
+<div id="scroller"><div id="discover" hidden></div><div id="bookShelf"><div id="cross42" hidden></div><div id="modes42" hidden><button data-mode42="fold">系列书架</button><button data-mode42="all">逐卷看</button><button data-mode42="author">作者</button><button data-mode42="circle">社团</button><button data-mode42="fresh">只看未读</button></div><div class="section"><h1></h1><span id="num"></span><select id="dim" title="分类方式"><option value="group">按目录</option><option value="series">按系列</option><option value="author">按作者</option><option value="circle">按社团</option><option value="review">按书名来源</option></select><select id="group" title="选择分类"></select><select id="length" title="篇幅"></select><select id="format" title="按格式筛选"><option value="">全部格式</option><option value="images">图片目录</option><option value="archive">ZIP / CBZ</option><option value="pdf">PDF</option></select><button id="reloadFilms" hidden>刷新视频</button><select id="order"><option value="default">默认排序</option><option value="added">最近新增</option><option value="recent">最近阅读</option><option value="title">书名排序</option><option value="pages">页数最多</option></select></div>
 <div id="tabs"></div><div class="pager"></div><div id="grid"></div><div class="pager"></div><div id="credit">Pepper &amp; Carrot　·　David Revoy　·　CC BY 4.0　 /　OpenComic 随附试读作品</div></div><div id="finder" hidden></div></div></main></div>
 <div id="endcap" hidden><button id="chapterNext">下一话</button><button id="chapterList">系列目录</button><button id="endLike">看相似漫画</button></div><div id="pages" hidden><div id="deck"></div></div><div id="bar" hidden><div id="meter"></div><button id="back">${ic('prev')}书架</button><b></b><small id="link"></small><button id="prev" title="上一页">${ic('prev')}</button><input id="jump" type="number" min="1"><span id="total"></span><button id="next" title="下一页">${ic('next')}</button><button id="zoom">原图</button><button id="mode"></button><button id="pin" disabled>整本离线</button><button id="shuffleReader" title="随机换一本未读漫画 (R) · 新书只看前两页就换，仍算未读" aria-keyshortcuts="R">换一本 <kbd>R</kbd></button><button id="pageTag" title="本页标签 (T)">${ic("tags")}标签</button><button id="trashPage" title="当前页移入回收站 (Delete)" aria-label="当前页移入回收站" aria-keyshortcuts="Delete">删页</button><button id="done">${ic('check')}已看</button><button id="full" title="全屏 F11">${ic('screen')}</button></div>
 <div id="movie" hidden><div><button id="movieClose">返回</button><b></b><button id="openMovieExternal">用系统播放器打开</button></div><video controls preload="metadata"></video></div><div id="veil" hidden><div><div class="pend"></div><h2></h2><p></p><button id="retry">重新连接</button><button id="cancel">返回书架</button></div></div>
@@ -125,11 +125,20 @@ const lookup=id=>bookmap.get(id)||films.get(id)
 async function loadFilms(force=false){
  if(filmBusy||!force&&Date.now()-filmStamp<60000)return
  filmBusy=true
- try{films=await require('./films.cjs').scan();filmIssue=false}
+ try{
+  films=await new Promise((resolve,reject)=>{
+   const child=launchJob('media42.cjs',['--films42'])
+   const t=setTimeout(()=>{child.kill();reject(Error('offline'))},30000)
+   child.on('error',reject);child.on('exit',()=>{clearTimeout(t);reject(Error('exit'))})
+   child.once('message',m=>m.films?resolve(new Map(m.films.map(x=>[x.id,x]))):reject(Error('offline')))
+  })
+  filmIssue=false
+ }
  catch{filmIssue=true}
  finally{
   filmBusy=false;filmStamp=Date.now()
-  if(nav==='video'||nav==='heart')draw()
+  if(nav==='video'||nav==='heart'||nav==='home'&&query)draw()
+  else discover?.refresh()
  }
 }
 function changeGroup(b,split,exact=false){
@@ -206,9 +215,9 @@ function lastRead(time){
 }
 const context=b=>[b.versions?b.versions.length+' 个版本':b.connections?'关联收录':'',b.suggestion&&!b.ocrAuto?'候选 '+b.suggestion:'',b.autoWriter?(b.checkedBy?'已核署名':'AI 署名'):b.ocrWriter?'作者候选 '+b.ocrWriter:'',b.series&&!b.title.startsWith(b.series)?b.series:'',b.ocrAuto?(b.checkedLabel?'已核'+b.checkedLabel:'AI 书名'):b.review?'待核对':''].filter(Boolean).join(' · ')
 const creditLine=b=>[b.authors?.length?'作者 · '+b.authors.join('、'):'',b.circles?.length?'社团 · '+b.circles.join('、'):''].filter(Boolean).join('　')
-function byline(b){
- const link=(!b.demo&&b.type!=='video'&&studio?.has(b))?'<button type="button" data-episodes="'+b.id+'" title="查看系列目录与分册">系列</button>':''
- if(!b.author&&!link)return ''
+function byline(b,fold=false){
+ const link=(!fold&&!b.demo&&b.type!=='video'&&studio?.has(b))?'<button type="button" data-episodes="'+b.id+'" title="查看系列目录与分册">系列</button>':''
+ if(!b.author&&!b.circles?.length&&!link)return ''
  const links=(list,k)=>list.map(n=>'<button type="button" data-credit="'+esc(n)+'" data-dim="'+k+'" title="查看'+(k==='author'?'作者':'社团')+'「'+esc(n)+'」的作品">'+esc(n)+'</button>').join('')
  return '<div class="wxCredit">'+link+(b.authors?.length?'<span>作者</span>'+links(b.authors,'author'):'')+(b.circles.length?'<span>社团</span>'+links(b.circles,'circle'):'')+'</div>'
 }
@@ -268,7 +277,7 @@ function showPicks(change){
   ${k==='taste'&&list.length?`<button data-immerse="1">${ic('book')} 沉浸选书</button>`:''}${k!=='arrivals'&&n>list.length&&list.length&&(resume||k==='taste'||n>one.length+two.length+taste.length)?`<button data-roll="${k}">${ic('sync')} 换一批</button>`:''}</div>
   ${list.length?`<div class="picks" style="--cols:${resume?Math.max(2,Math.floor(cols/2)):cols}">${list.map((b,i)=>tile(b,i,resume,k)).join('')}</div>`:`<div class="noPicks">${empty}</div>`}</section>`
  }
- home.innerHTML=`<div class="choose"><h1>今天看什么</h1><button id="surpriseRead" title="按当前篇幅随机打开一本没看过的漫画"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c1.5 0 2.7-1 4-3m4-6c1.2-2 2.5-3 4-3h3m-3-3 3 3-3 3"/></svg>随机开读</button><div>${Object.entries(sizes).map(([k,v])=>`<button data-size="${k}" aria-pressed="${k===size}">${v}</button>`).join('')}</div></div>
+ home.innerHTML=`<div id="journey42"></div><div class="choose"><h1>漫画选读</h1><button id="surpriseRead" title="按当前篇幅随机打开一本没看过的漫画"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c1.5 0 2.7-1 4-3m4-6c1.2-2 2.5-3 4-3h3m-3-3 3 3-3 3"/></svg>随机开读</button><div>${Object.entries(sizes).map(([k,v])=>`<button data-size="${k}" aria-pressed="${k===size}">${v}</button>`).join('')}</div></div>
  <div class="collectionTools"><button data-hub="groups">${ic('shelf')} 系列书架</button><button data-hub="families">同作版本 · ${shelfBooks().filter(b=>b.versions).length}</button>${splitCount?`<button data-hub="apart">已拆开 · ${splitCount}</button>`:''}<button data-hub="links">关联收录</button><button data-hub="compare">${ic('search')} 重复与版本</button><button data-hub="merged" title="只显示主版本，保留全部原件">已合并 · ${hiddenCopies.size}</button><button data-hub="hidden">不感兴趣</button></div>
  ${row('resume','未看完',resume,waiting,waiting?waiting+' 本 · 最近读的排在前面':'',size==='all'?'打开漫画后，进度会自动保存在这里。':'这个篇幅暂时没有读到一半的漫画。')}
  ${row('arrivals','最近新增',additions.slice(0,cols),additions.length,'按入库时间排序 · 同作只显示一次','这个篇幅还没有漫画，试试其他篇幅。')}
@@ -276,6 +285,7 @@ function showPicks(change){
  ${row('fresh','没看过',one,total,'按阅读记录自动筛选',size==='all'?'暂时没有未读漫画。':'试试其他篇幅。')}
  ${two.length?row('random','随机推荐',two,total,'从没看过的书里随机挑选',''):''}`
  watchCovers(false)
+ discover.render({taste,resume,one,additions,why,poster:el=>{const b=lookup(el.dataset.open);if(b){movieQueue.set(el,b);void loadPosters()}}})
 }
 let resizeDelay
 new ResizeObserver(()=>{clearTimeout(resizeDelay);resizeDelay=setTimeout(()=>{if(!current&&!$('#discover').hidden&&cols!==columns())draw()},120)}).observe($('#discover'))
@@ -372,8 +382,25 @@ titlePane.addEventListener('click',e=>{
 window.addEventListener('focus',refreshTitles)
 setInterval(()=>{if(!document.hidden&&!current&&!videoBook&&!finder.busy&&$('#menu').hidden&&!box.open){refreshTitles();if(titlePane.open)renderTitles()}},24000)
 
+function bundle(rows){
+ const result=[],seen=new Set()
+ for(const b of rows){
+  const g=studio.series(b)
+  if(!g){result.push(b);continue}
+  if(seen.has(g))continue
+  seen.add(g)
+  const latest=g.rows.filter(x=>status(x)!=='done'&&peek(x).page).sort((a,b)=>(peek(b).time||0)-(peek(a).time||0))[0]
+  result.push(latest||g.rows.find(x=>status(x)!=='done')||g.rows[0])
+ }
+ return result
+}
 function draw(){
  if(current||videoBook||finder.busy)return
+ journey?.stop()
+ $('#modes42').hidden=nav!=='shelf'
+ $('#cross42').hidden=!(nav==='home'&&query)
+ if(nav==='home'&&query){void loadFilms();discover.search(query)}
+ for(const btn of all('[data-mode42]'))btn.classList.toggle('picked42',btn.dataset.mode42===(filter==='unknown'?'fresh':['circle','author'].includes(dimension)?dimension:folded?'fold':'all'))
  if(nav==='video'||nav==='heart'&&Object.keys(state.items).some(k=>k.startsWith('film-')&&state.items[k].fav))void loadFilms()
  $('#reloadFilms').hidden=nav!=='video'
  $('#reloadFilms').disabled=filmBusy
@@ -384,7 +411,7 @@ function draw(){
  driveText()
  const finding=nav==='tags'||nav==='art';titleHub.hidden=finding;if(!finding)showStats()
  const home=nav==='home'&&!query;$('#discover').hidden=!home;$('#bookShelf').hidden=finding||home;if(!home)$('#discover').replaceChildren();$('#finder').hidden=!finding;$('#add').hidden=finding
- $('#q').placeholder=nav==='video'?'搜索视频名、文件夹或格式':finding?'搜索标签、文件名或书名':'搜书名、原名、系列、标签或输入「作者：名字」'
+ $('#q').placeholder=nav==='video'?'搜索视频名、文件夹或格式':finding?'搜索标签、文件名或书名':nav==='home'?'搜索图片、视频、漫画、人物和作品':'搜书名、原名、系列、标签或输入「作者：名字」'
  if(finding){watcher.disconnect();wanted.clear();stopThumbs();finder.draw(query);return}
  finder.pause()
 
@@ -405,7 +432,9 @@ function draw(){
  if(sort==='added'&&nav!=='video')pool.sort(arrivals.recent)
  if(sort==='pages')pool.sort((a,b)=>count(b)-count(a))
  if(sort==='title'||nav==='video')pool.sort((a,b)=>a.title.localeCompare(b.title,'zh',{numeric:true}))
- $('#num').textContent=pool.length+(nav==='video'?' 个'+(filmIssue?' · 视频目录未连接':filmBusy?' · 读取中':''):nav==='heart'?' 项':' 本')
+ const fold=nav==='shelf'&&folded&&!query&&filter==='all'&&!group&&!format&&lengthFilter==='all'&&dimension==='group'
+ if(fold)pool=bundle(pool)
+ $('#num').textContent=pool.length+(fold?' 项':(nav==='video'?' 个'+(filmIssue?' · 视频目录未连接':filmBusy?' · 读取中':''):nav==='heart'?' 项':' 本'))
  $('#order').hidden=nav==='video'
  $('#credit').hidden=nav!=='demo'
  lastPage=Math.max(1,Math.ceil(pool.length/pageSize));pageNum=Math.max(1,Math.min(pageNum,lastPage))
@@ -416,15 +445,16 @@ function draw(){
  }
  $('#grid').innerHTML=pool.slice(from,from+pageSize).map((b,idx)=>{
   const m=peek(b),s=status(b),movie=b.type==='video',im=!movie&&fs.existsSync(cover(b)),pc=Math.round(100*(m.page||0)/Math.max(1,count(b)))
-  const title=esc(b.title),hint=tooltip(b)
-  const tag=movie?esc(b.fmt):marks[s]
+  const series=fold&&studio.series(b),playback=movie&&journey.state.films[b.id]
+  const title=esc(series?series.name:b.title),hint=tooltip(b)
+  const tag=movie?(playback?playback.done?'已看完':journey.clock(playback.at)+' / '+journey.clock(playback.duration):esc(b.fmt)):series?series.rows.length+' 卷 · '+marks[s]:marks[s]
   return `<div class="card${movie?' movieCard':''}">${b.versions||b.connections?`<button class="variants" data-variants="${b.id}">${b.versions?b.versions.length+' 版':'关联'}</button>`:''}${movie||b.demo?'':`<button data-sample="${b.id}" class="sample">预览</button>`}<button class="cover c${idx%6}" data-open="${b.id}" title="${hint}">
   <span class="spine">${movie?ic('video'):String(from+idx+1).padStart(2,'0')}</span><em>${esc(sort==='added'&&!movie&&!b.demo?arrivals.date(b):b.kind)}</em>
   ${im?`<img src="${url(b)}" loading="lazy">`:''}<span class="tag ${s}">${tag}</span>
-  ${m.page?`<div class="progress" style="width:${pc}%"></div>`:''}</button>
+  ${playback||m.page?`<div class="progress" style="width:${playback?100*playback.at/playback.duration:pc}%"></div>`:''}</button>
   <button class="fav ${m.fav?'on':''}" data-fav="${b.id}" title="收藏">${ic('heart')}</button>
   <div class="caption"><button data-open="${b.id}" title="${hint}">${title}</button>${movie?'':`<button data-more="${b.id}" title="阅读状态与来源">${ic('more')}</button>`}</div>
-    ${byline(b)}<div class="meta" title="${hint}">${movie?'视频':(m.page?m.page+' / ':'')+(count(b)?(m.resuming?m.count:count(b))+' 页':b.kind)}　·　${!b.demo&&drive===false&&/^[a-z]:/i.test(b.folder)?'等待连接':esc(nav==='clock'&&m.time?lastRead(m.time):movie?b.where||b.fmt:context(b)||b.fmt)}${s==='partial'?'　'+b.done+' 页已标':''}</div></div>`
+    ${series?'<button class="vol42" data-episodes="'+b.id+'">'+(studio.part(series.rows[0])?.num>1?'从第 '+studio.part(series.rows[0]).num+' 卷起 · ':'全部 ')+series.rows.length+' 卷　›</button>':''}${byline(b,!!series)}<div class="meta" title="${hint}">${movie?'视频':(m.page?m.page+' / ':'')+(count(b)?(m.resuming?m.count:count(b))+' 页':b.kind)}　·　${!b.demo&&drive===false&&/^[a-z]:/i.test(b.folder)?'等待连接':esc(nav==='clock'&&m.time?lastRead(m.time):movie?b.where||b.fmt:context(b)||b.fmt)}${s==='partial'?'　'+b.done+' 页已标':''}</div></div>`
  }).join('')||`<div class="empty">${ic(nav==='heart'?'heart':'book')}<p>${nav==='video'?(filmBusy?'正在读取本地视频…':filmIssue?'请检查 素材盘连接':'没有匹配的视频'):query||filter!=='all'||group||format?'没有匹配的漫画':nav==='clock'?'读过的漫画会出现在这里':'点击封面上的爱心收藏漫画'}</p><button data-nav="shelf">回到书架</button></div>`
  watchCovers()
 }
@@ -560,6 +590,7 @@ $('#openMovieExternal').onclick=async()=>{
  }catch{tell('未能打开视频，请检查原文件连接和系统默认播放器')}
 }
 function showMovie(b){
+ journey.play(b)
  videoBook=b;stopThumbs();$('#movie').hidden=false
  $('#movie b').textContent=b.title
  const el=$('#movie video')
@@ -568,6 +599,7 @@ function showMovie(b){
  el.play().catch(()=>{if(videoBook===b&&!el.error)tell('点击播放继续，或使用系统播放器')})
 }
 function hideMovie(){
+ journey.finish()
  const el=$('#movie video');el.pause();el.onerror=null;el.removeAttribute('src');el.load()
  $('#movie').hidden=true;videoBook=null;applyLater();draw()
 }
@@ -674,7 +706,7 @@ function trashCurrent(e){
  void reader.removePage()
 }
 $('#trashPage').onclick=e=>{if(e.detail===1)trashCurrent(e)}
-function enter(b,target,explicit=false){if(!b)return;if(!explicit&&!target)b=viewState.resume(b);$('#endcap').hidden=true;studio.invalidate();if(b.type==='video')return showMovie(b);finder.leave(true);finder.pause();stopThumbs();current=b;trial=require('./picks.cjs').firstLook(b,info(b),status(b));protectInbox();reader.open(b,null,false,target)}
+function enter(b,target,explicit=false){if(!b)return;journey.stop();if(!explicit&&!target)b=viewState.resume(b);$('#endcap').hidden=true;studio.invalidate();if(b.type==='video')return showMovie(b);finder.leave(true);finder.pause();stopThumbs();current=b;trial=require('./picks.cjs').firstLook(b,info(b),status(b));protectInbox();reader.open(b,null,false,target)}
 function back(){
  reader.back();trial=null;$('#endcap').hidden=true;current=null;protectInbox();studio.invalidate();applyLater()
  $('#bar').hidden=true;$('#veil').hidden=true;$('#home').hidden=false
@@ -686,7 +718,7 @@ function mark(b,k){
  delete m.finished
  save();draw();tell('已标记为「'+marks[k]+'」')
 }
-let typing;$('#q').oninput=e=>{query=e.target.value.trim();if(nav==='home'&&!query){filter='all';lengthFilter='all';group=format='';dimension='group';options()}finder.first();clearTimeout(typing);if(nav==='art')typing=setTimeout(()=>{if(nav==='art')redraw()},160);else redraw()}
+let typing;$('#q').oninput=e=>{query=e.target.value.trim();if(nav==='home'&&!query){filter='all';lengthFilter='all';group=format='';dimension='group';options()}finder.first();clearTimeout(typing);if(nav==='art'||(nav==='home'&&query))typing=setTimeout(()=>{if(nav==='art'||nav==='home')redraw()},160);else redraw()}
 $('#order').onchange=e=>{sort=e.target.value;redraw()}
 const inventoryDialog=require('./inventory-view.cjs')({ui,remote:electronRemote,win})
 const protectInbox=require('./inbox-view.cjs')({data,ui,button:$('#archiveReview'),tell,current:()=>current})
@@ -725,6 +757,15 @@ ui.addEventListener('click',e=>{
  if(x.id==='atlasOpen')return
  if(atlas?.opened&&x.closest('aside'))atlas.close()
  let d=x.dataset
+ if(d.mode42){
+  const mode=d.mode42
+  folded=mode==='fold'
+  nav='shelf';filter=mode==='fresh'?'unknown':'all'
+  dimension=['author','circle'].includes(mode)?mode:'group'
+  lengthFilter='all';format=group=query=$('#q').value='';sort='default';options();redraw()
+  if(dimension!=='group')$('#group').focus()
+  return
+ }
  if(d.credit){
   clearTimeout(typing);applyLater();finder.leave();finder.reset('')
   nav='shelf';filter='all';lengthFilter='all';format='';query=$('#q').value=''
@@ -817,12 +858,14 @@ setInterval(refreshAuto,20000)
 setInterval(()=>syncCatalog(false),120000)
 setInterval(()=>{if(drive===false)syncCatalog(false)},30000)
 window.addEventListener('beforeunload',()=>{finder.leave();finder.pause();stopThumbs();if(ioJob)try{ioJob.kill()}catch{}})
-atlas=require('./atlas.cjs')({recycleShell,choose:async()=>{
+journey=require('./cinema.cjs')({ui,$,data,lookup,tell,active:()=>!current&&!videoBook&&!atlas?.opened&&nav==='video'})
+atlas=require('./atlas.cjs')({journey,recycleShell,choose:async()=>{
  const result=await electronRemote.dialog.showOpenDialog(win,{title:'选择本地参考图片',properties:['openFile'],filters:[{name:'图片',extensions:['jpg','jpeg','webp','png','gif','bmp','avif','tiff']}]})
  return result.filePaths[0]
 },ui,$,all,ic,esc,tell,launchJob,data,fullScreen,
- pause:()=>{clearTimeout(typing);finder.leave();finder.pause();stopThumbs();$('#menu').hidden=true},
+ pause:()=>{journey.stop();clearTimeout(typing);finder.leave();finder.pause();stopThumbs();$('#menu').hidden=true},
  resume:()=>{applyLater();draw()}})
+discover=require('./discover42.cjs')({$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films:()=>films,lookup,loadFilms,openFilm:enter,visible:()=>!current&&!videoBook&&!atlas?.opened&&nav==='home'&&!query,studio})
 options();draw();if(wxRuntime.legacy&&books.length){drive=wxRuntime.online('comic');driveText();setTimeout(()=>syncCatalog(false),30000)}else syncCatalog(false)
 if(protect)tell('书架文件读取异常，已暂停保存，原记录未被覆盖')
 }

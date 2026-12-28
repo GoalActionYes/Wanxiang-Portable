@@ -315,5 +315,5 @@ module.exports=function({ui,$,all,esc,ic,changeGroup,mergedRows,rows,lookup,peek
   if(d.variants)browse('variants',lookup(d.variants))
  }
  reset()
- return {key,action,preview,choose,reset,invalidate,near:b=>browse('similar',b),has:b=>get().collection.bases.has(b.id),next:b=>get().collection.next(b),get opened(){return dlg.open}}
+ return {key,action,preview,choose,reset,invalidate,near:b=>browse('similar',b),part:b=>get().collection.parts.get(b.id),series:b=>get().collection.bases.get(b.id),has:b=>get().collection.bases.has(b.id),next:b=>get().collection.next(b),get opened(){return dlg.open}}
 }
