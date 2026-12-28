@@ -18,10 +18,11 @@ process.once('message',async payload=>{
   parts.animation.cache=p.join(c.data,'动漫匹配46.bin')
   parts.cache=p.join(c.data,'分类匹配46.bin')
   const rank=recognition.build(parts,memory.list(c),payload.scope)
-  let encoder
-  if(!payload.lite&&rank.hasRoles&&ccip.available())try{encoder=await ccip.encoder()}catch{}
+  let encoder,hits=0
+  const cache=require('./pixels48.cjs').cache(c)
+  const full=!!(!payload.lite&&rank.hasRoles&&ccip.available())
   const {encode}=require('./vision-core.cjs')
-  send({coverage:true,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:!!encoder})
+  send({coverage:true,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
   let count=0
   for(const x of entries){
    let result
@@ -31,14 +32,21 @@ process.once('message',async payload=>{
     if(x.key&&before!==x.key||fs.statSync(x.src).size>48000000)throw Error()
     const bytes=await fs.promises.readFile(x.src)
     if(M.stamp(x.src)!==before)throw Error()
-    const id=require('crypto').createHash('sha256').update(bytes).digest('hex'),v=await encode(bytes)
-    let z
-    if(encoder)try{z=await encoder.encode(bytes)}catch{}
+    const id=require('crypto').createHash('sha256').update(bytes).digest('hex')
+    const prior=cache.get(id,full)
+    const v=prior.v||await encode(bytes)
+    let z=prior.z
+    if(full&&!z){
+     if(encoder===undefined)try{encoder=await ccip.encoder()}catch{encoder=null}
+     if(encoder)try{z=await encoder.encode(bytes)}catch{}
+    }
+    if(!prior.v||z&&!prior.z)cache.put(id,v,z)
+    else if(!full||z)hits++
     result={...rank(v,z,id),id,v:v.toString('base64'),z:z?Buffer.from(z.buffer,z.byteOffset,z.byteLength).toString('base64'):''}
    }catch{}
    send({index:x.index,count:++count,result})
    await new Promise(ok=>setTimeout(ok,65))
   }
-  await encoder?.close();send({finished:true})
+  cache.close();await encoder?.close();send({finished:true,hits})
  }catch(e){send({error:e.code?'本机视觉组件或索引不可用':e.message})}
 })

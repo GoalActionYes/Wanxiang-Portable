@@ -53,7 +53,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  }
  const card=(r,title,cls='')=>'<div class="pair43">'+(/\.(png|jpe?g|webp|bmp|gif|avif|mp4|webm|mov|mkv)$/i.test(r.src)&&!r.folder?'<img alt="预览" data-src="'+esc(r.src)+'">':'')+'<div><b class="'+cls+'">'+esc(title)+'</b><br>'+esc(r.src)+'<small>'+fmt(r.bytes)+'　'+esc(r.size||'')+'　'+esc(r.note||'')+'</small></div></div>'
  function note45(x){
-  return (x.uncertain?'游戏和动漫都有可能 · 首选 ':'')+(x.kind||'游戏')+' · '+(x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.role?'可能是 '+x.role+' · ':'')
+  return (x.uncertain?'游戏和动漫都有可能 · 首选 ':'')+(x.kind||'游戏')+' · '+(x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.role?'可能是 '+x.role+' · ':'')+(x.references>=2&&!x.exact?'同作品 '+x.references+' 张角色参考相近 · ':'')+(x.closeWork&&!x.exact?'作品难区分 · ':'')
  }
  function correction(x,i){
   return '<details><summary style="cursor:pointer;color:#eac181">纠正并学习</summary><select aria-label="正确分类" data-kind46><option>游戏</option><option '+(x.kind==='动漫'?'selected':'')+'>动漫</option></select><input type="text" data-work45 maxlength="80" placeholder="正确作品名" value="'+esc(x.name)+'"><input type="text" data-role45 maxlength="60" placeholder="角色名（可选）" value="'+esc(x.exact&&x.role||'')+'"><button data-save45="'+i+'">记住</button><small>只保存本地识别特征，不移动图片</small></details>'
@@ -167,7 +167,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
     $('[data-coverage46]').textContent='本机参考库 · 游戏 '+m.games+' 部　动漫 '+m.anime+' 部　'+(m.roles?'已启用角色模型':'使用图库视觉特征')
     return
    }
-   if(m.error||m.finished){stopVision(m.error||('已识别 '+n+' / '+entries.length+' · 较匹配 '+strong+' · 仅供核对'));return}
+   if(m.error||m.finished){stopVision(m.error||('已识别 '+n+' / '+entries.length+(m.hits?' · 复用 '+m.hits+' 张':'')+' · 较匹配 '+strong+' · 仅供核对'));return}
    status.textContent='看图识别 '+m.count+' / '+entries.length
    const x=m.result
    if(x){n++;if(x.high)strong++}

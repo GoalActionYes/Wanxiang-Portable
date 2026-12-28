@@ -77,6 +77,7 @@ function build(refs,e,feedback=[]){
   if(x.v)g.vs.push(x.v)
   if(x.z)g.zs.push(x.z)
  }
+ const compareWorks=require('./evidence48.cjs').byWork([...e.characters,...(e.unlabelled||[])],cos)
  function match(x,field,fn){
   if(!x)return null
   const all=[]
@@ -96,21 +97,21 @@ function build(refs,e,feedback=[]){
   const scores=new Map(base.scores.map(r=>[r.name,r.score]))
   const boost=(w,b)=>scores.set(w,(scores.get(w)??base.scores[0].score-.2)+b)
   const direct=personal.find(x=>x.id===id)
+  const workEvidence=compareWorks(z)
   const cc=match(z,'zs',cos),visual=match(v,'vs',W.dot)
   let clue
   if(visual&&visual.best>=.725&&visual.gap>=.017){
    boost(visual.work,Math.min(.14,visual.gap*.92))
    if(visual.score>.76&&visual.gap>.04)clue=visual
   }
-  if(cc&&cc.best>=.69&&cc.gap>=.055&&cc.score>=.61){
+  if(workEvidence.size){
+   for(const [name,hit] of workEvidence)boost(name,hit.value)
+   const top=[...workEvidence.entries()].sort((a,b)=>b[1].value-a[1].value)
+   const [work,hit]=top[0]
+   if(hit.role&&hit.best>.80&&hit.value-(top[1]?.[1].value||0)>.13)clue={work,role:hit.role}
+  }else if(cc&&cc.best>=.69&&cc.gap>=.055&&cc.score>=.61){
    boost(cc.work,Math.min(.48,(cc.score-.57)*1.45+cc.gap*.48))
    if(cc.score>.73)clue=cc
-  }
-  // Unlabelled examples can support a series but cannot supply a character name.
-  if(z&&e.unlabelled?.length){
-   const row=e.unlabelled.map(x=>({work:x.work,sim:cos(z,x.z)})).sort((a,b)=>b.sim-a.sim)[0]
-   const margin=row.sim-(cc?.best||0)
-   if(row.sim>=.69&&margin>.035)boost(row.work,Math.min(.46,(row.sim-.60)*1.35+margin*.45))
   }
   const nearby=[]
   for(const row of personal){
@@ -130,7 +131,7 @@ function build(refs,e,feedback=[]){
   if(direct){scores.set(direct.work,10);clue=direct;learned=true}
   const [[name,top],[second,next]]=[...scores].sort((a,b)=>b[1]-a[1])
   const role=clue?.work===name?clue.role:''
-  return {...(details?{top,identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
+  return {...(details?{top,identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,references:workEvidence.get(name)?.n||0,closeWork:!direct&&top-next<.06,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
  }
 }
 module.exports={build,evidence,cos,unpack}

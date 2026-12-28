@@ -15,8 +15,8 @@ function animeTitle(k){
 }
 const hash=k=>createHash('sha256').update(k.toLowerCase()).digest('hex')
 const file=c=>p.join(c.data,'作品参考46.sqlite')
-function install(c,rows){
- const db=new DatabaseSync(file(c))
+function install(c,rows,target=file(c)){
+ const db=new DatabaseSync(target)
  try{
   db.exec('begin immediate;create table if not exists sample(k text primary key,stamp text,work text,role text,anime integer,v blob,z blob);delete from sample')
   const put=db.prepare('insert into sample values(?,?,?,?,?,?,?)')
@@ -29,7 +29,7 @@ function install(c,rows){
  }finally{db.close()}
 }
 // Never use the query path to select a work. Keys only exclude the query and stale references.
-function load(c,skip=new Set(),allow=()=>true,source=file(c)){
+function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite')){
  const shield=A.rules(c),extra=[],anime=[],characters=[],seen=new Set(),samples=new Map()
  const banned=new Set([...skip].map(k=>k.toLowerCase()))
  const safe=k=>!banned.has(k.toLowerCase())&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
@@ -38,6 +38,11 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c)){
   if(fs.existsSync(source)){
    db=new DatabaseSync(source,{readOnly:true})
    for(const x of db.prepare('select * from sample limit 2000').iterate())samples.set(x.k,x)
+   db.close();db=null
+  }
+  if(additional&&fs.existsSync(additional)){
+   db=new DatabaseSync(additional,{readOnly:true})
+   for(const x of db.prepare('select * from sample limit 2000').iterate())if(!samples.has(x.k))samples.set(x.k,{...x,roleOnly:true})
   }
   if(!fs.existsSync(p.join(c.data,'图库索引.sqlite')))return {extra,anime,characters}
   photos=new DatabaseSync(p.join(c.data,'图库索引.sqlite'),{readOnly:true})
@@ -50,11 +55,13 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c)){
    if(x&&String(r.at)===x.stamp&&safe(r.rel)){
     const v=W.decode(x.v),z=F.unpack(x.z)
     if(allow(v,null)&&allow(null,z)){
-     seen.add(Buffer.from(x.v).toString('base64'))
-     const item={name:x.work,v,k:r.rel}
-     if(x.anime)anime.push(item)
-     else extra.push(item)
-     characters.push({role:x.role,work:x.work,v,z,anime:!!x.anime})
+     if(!x.roleOnly){
+      seen.add(Buffer.from(x.v).toString('base64'))
+      const item={name:x.work,v,k:r.rel}
+      if(x.anime)anime.push(item)
+      else extra.push(item)
+     }
+     characters.push({role:x.role,work:x.work,v:x.roleOnly?null:v,z,anime:!!x.anime})
     }
    }
    const name=animeTitle(r.rel)
