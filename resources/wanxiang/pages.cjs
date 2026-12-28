@@ -232,7 +232,9 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
  function prime(s,i){
   if(!ready(s)||!s.names)return
   const dir=s.dir||1
-  const plan=(s.b.type?[0,dir,-dir]:s.zoom!==1?[0]:s.scroll?[0,1,-1,2,3,-2]:[0,dir,2*dir,-dir,3*dir,4*dir]).map(d=>d+i).filter(x=>x>=1&&x<=s.names.length)
+  const im=s.pool.get(i)?.im
+  const large=im&&im.naturalWidth*im.naturalHeight>=5000000
+  const plan=(s.b.type?[0,dir,-dir]:s.zoom!==1?[0]:s.scroll?[0,1,-1,2,3,-2]:large?[0,dir,2*dir,-dir]:[0,dir,2*dir,-dir,3*dir,4*dir]).map(d=>d+i).filter(x=>x>=1&&x<=s.names.length)
   for(let [j,item] of s.pool){
    if(!plan.includes(j)&&j!==s.page&&j!==s.wanted){drop(item);s.pool.delete(j)}
   }
@@ -268,9 +270,12 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
    if(!ready(s)||id!==s.token||!im)return
    if(s.scroll){put(s,i);locate(s,i,f)}
    else{deck.replaceChildren(im);area.scrollTop=0;area.scrollLeft=0}
-   const frameStart=performance.now()
-   await nextFrame()
-   slow(s,'frame',frameStart)
+   // A decoded single page needs no layout pass. Scroll mode positions by measured height.
+   if(s.scroll){
+    const frameStart=performance.now()
+    await nextFrame()
+    slow(s,'frame',frameStart)
+   }
    if(!ready(s)||id!==s.token)return
    if(s.scroll)locate(s,i,f)
    if(!im.naturalWidth||!im.isConnected)throw Error('decode')

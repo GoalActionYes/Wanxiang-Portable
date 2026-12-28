@@ -193,6 +193,32 @@ async function fill(){
  finally{busy=false;notify();arm()}
 }
 
+// Use native browser JPEG decoding for bounded single pages. Keep larger images on the resize path.
+// Unknown, truncated and uncommon formats take the normal metadata path.
+function directImage(b,slide=false){
+ const small=(w,h)=>w>0&&h>0&&w*h<5000000
+ if(b.length<32)return false
+ if(b.readUInt32BE(0)===0x89504e47&&b.readUInt32BE(12)===0x49484452)
+  return small(b.readUInt32BE(16),b.readUInt32BE(20))
+ if(b.toString('latin1',0,4)==='RIFF'&&b.toString('latin1',8,12)==='WEBP'){
+  const tag=b.toString('latin1',12,16)
+  if(tag==='VP8X')return small(1+b.readUIntLE(24,3),1+b.readUIntLE(27,3))
+  if(tag==='VP8 '&&b.readUIntBE(23,3)===0x9d012a)return small(b.readUInt16LE(26)&16383,b.readUInt16LE(28)&16383)
+  if(tag==='VP8L'&&b[20]===47){const v=b.readUInt32LE(21);return small(1+(v&16383),1+((v>>>14)&16383))}
+ }
+ if(b.readUInt16BE(0)!==0xffd8)return false
+ for(let i=2;i+9<b.length&&i<262144;){
+  if(b[i]!==255)return false
+  const marker=b[i+1],len=b.readUInt16BE(i+2)
+  if(len<2||i+2+len>b.length||marker===218||marker===217)return false
+  if(marker===192||marker===194){
+   const pixels=b.readUInt16BE(i+7)*b.readUInt16BE(i+5)
+   return len>=8&&pixels>0&&(pixels<5000000||(slide&&pixels<=12000000&&b.length<=16*1024*1024))
+  }
+  i+=2+len
+ }
+ return false
+}
 async function original({name,size,raw,background,ticket}){
  if(!allowed?.has(name))throw Error('changed')
  if(volume){
@@ -228,7 +254,7 @@ async function original({name,size,raw,background,ticket}){
  const bytes=saved||await timed('original',()=>io.readFile(file))
  if(bytes.length!==st.size||!bytes.length)throw Error('truncated')
  if(!saved)disk?.save(name,version,bytes)
- if(!keep)return {bytes}
+ if(!keep||directImage(bytes,size>0))return {bytes}
  try{
   const img=codec()(bytes,{failOn:'error'})
   const {width,height,hasAlpha}=await img.metadata()
