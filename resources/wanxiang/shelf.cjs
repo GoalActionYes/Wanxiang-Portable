@@ -112,8 +112,8 @@ ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}${f
 <div id="home"><aside>
 <div class="brand"><span>${ic('book')}</span>万象藏馆</div><small>我的藏馆</small><button id="atlasOpen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 17 5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.25"/></svg>万象图库<i></i></button>
 ${Object.entries(labels).map(([k,v])=>`<button data-nav="${k}">${ic(k)}${v}<i></i></button>`).join('')}
-<div class="spacer"></div><button id="openInbox" title="打开漫画投放目录。每本书单独放一个文件夹，也可以放 ZIP、CBZ 或 PDF 文件。">${ic("plus")}新书投放箱</button><button id="archiveReview">归档核对</button><button id="inventoryOpen">${ic("disk")}迁移预览</button><button id="bopen">${ic("clock")}备份与恢复</button><div class="disk">${ic('disk')}<div><b>素材盘 · 漫画</b><div id="drive"></div></div><button id="refresh" title="重新检查目录">${ic('sync')}</button></div>
-<footer>万象藏馆　/　4.2.0</footer></aside>
+<div class="spacer"></div><button id="organize43">${ic("plus")}整理中心</button><button id="openInbox" title="打开漫画投放目录。每本书单独放一个文件夹，也可以放 ZIP、CBZ 或 PDF 文件。">${ic("plus")}新书投放箱</button><button id="archiveReview">归档核对</button><button id="inventoryOpen">${ic("disk")}迁移预览</button><button id="bopen">${ic("clock")}备份与恢复</button><div class="disk">${ic('disk')}<div><b>素材盘 · 漫画</b><div id="drive"></div></div><button id="refresh" title="重新检查目录">${ic('sync')}</button></div>
+<footer>万象藏馆　/　4.3.0</footer></aside>
 <main><header><label>${ic('search')}<input id="q" placeholder="搜索书名、目录或格式" autocomplete="off"><kbd>Ctrl K</kbd></label><button id="titleHub">识别书名</button><button id="add">${ic('plus')}添加漫画</button></header>
 <div id="scroller"><div id="discover" hidden></div><div id="bookShelf"><div id="cross42" hidden></div><div id="modes42" hidden><button data-mode42="fold">系列书架</button><button data-mode42="all">逐卷看</button><button data-mode42="author">作者</button><button data-mode42="circle">社团</button><button data-mode42="fresh">只看未读</button></div><div class="section"><h1></h1><span id="num"></span><select id="dim" title="分类方式"><option value="group">按目录</option><option value="series">按系列</option><option value="author">按作者</option><option value="circle">按社团</option><option value="review">按书名来源</option></select><select id="group" title="选择分类"></select><select id="length" title="篇幅"></select><select id="format" title="按格式筛选"><option value="">全部格式</option><option value="images">图片目录</option><option value="archive">ZIP / CBZ</option><option value="pdf">PDF</option></select><button id="reloadFilms" hidden>刷新视频</button><select id="order"><option value="default">默认排序</option><option value="added">最近新增</option><option value="recent">最近阅读</option><option value="title">书名排序</option><option value="pages">页数最多</option></select></div>
 <div id="tabs"></div><div class="pager"></div><div id="grid"></div><div class="pager"></div><div id="credit">Pepper &amp; Carrot　·　David Revoy　·　CC BY 4.0　 /　OpenComic 随附试读作品</div></div><div id="finder" hidden></div></div></main></div>
@@ -720,6 +720,7 @@ function mark(b,k){
 }
 let typing;$('#q').oninput=e=>{query=e.target.value.trim();if(nav==='home'&&!query){filter='all';lengthFilter='all';group=format='';dimension='group';options()}finder.first();clearTimeout(typing);if(nav==='art'||(nav==='home'&&query))typing=setTimeout(()=>{if(nav==='art'||nav==='home')redraw()},160);else redraw()}
 $('#order').onchange=e=>{sort=e.target.value;redraw()}
+const sortingDialog=require('./view43.cjs')({ui,remote:electronRemote,launchJob,esc,tell,changed:()=>{filmStamp=0;atlas?.sync();if(nav==='video')void loadFilms(true)}})
 const inventoryDialog=require('./inventory-view.cjs')({ui,remote:electronRemote,win})
 const protectInbox=require('./inbox-view.cjs')({data,ui,button:$('#archiveReview'),tell,current:()=>current})
 $('#openInbox').onclick=async()=>{
@@ -804,7 +805,7 @@ ui.addEventListener('click',e=>{
 })
 $('#scroller').onscroll=()=>$('#menu').hidden=true
 window.addEventListener('keydown',e=>{
- if(inventoryDialog.open)return
+ if(inventoryDialog.open||sortingDialog.open)return
  if(reader.removing){e.stopImmediatePropagation();e.preventDefault();return}
  if(atlas?.key(e))return
  if(studio.key(e))return

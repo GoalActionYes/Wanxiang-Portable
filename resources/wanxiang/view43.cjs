@@ -1,0 +1,123 @@
+'use strict'
+module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
+ const fs=require('fs'),p=require('path'),{pathToFileURL}=require('url'),c=JSON.parse(process.env.WANXIANG_PROFILE)
+ const d=document.createElement('dialog')
+ d.id='wx43'
+ d.innerHTML=`<style>
+ #wx43{box-sizing:border-box;width:min(1120px,94vw);max-height:92vh;background:#181921;color:#eeeff3;border:1px solid #444652;border-radius:18px;padding:24px;font-size:14px;overflow:auto}
+ #wx43::backdrop{background:#070911ac}#wx43 header,#wx43 footer,#wx43 .tools43,#wx43 article,#wx43 .pair43{display:flex;align-items:center;gap:12px}
+ #wx43 header,#wx43 footer,#wx43 .tools43{flex-wrap:wrap;margin:0 0 16px}
+ #wx43 h2{font-size:23px;margin:0 auto 0 0}#wx43 button,#wx43 input[type=text]{border:1px solid #ffffff14;background:#292b38;border-radius:9px;color:inherit;padding:9px 13px;font:inherit}
+ #wx43 button:hover{background:#383b4b}#wx43 button:disabled{opacity:.48}#wx43 .hot43,#wx43 button.active43{background:#f6cd86;color:#292118}
+ #wx43 output{color:#f6cd86;overflow-wrap:anywhere}#wx43 small{color:#a9abbc;display:block;line-height:1.65}
+ #wx43 section{margin:14px 0;height:43vh;overflow:auto;min-height:140px}
+ #wx43 article{background:#21222c;margin-bottom:7px;border-radius:11px;padding:12px;overflow-wrap:anywhere}
+ #wx43 .pair43{flex:1;min-width:0;user-select:text;font-size:13px}#wx43 .pair43 div{min-width:0}
+ #wx43 b{color:#a0dbc6}#wx43 .drop43{color:#e9bb90}#wx43 img{width:86px;height:74px;object-fit:contain;background:#171820;border-radius:6px;cursor:zoom-in}
+ #wx43 input{accent-color:#eac181}#wx43 footer{margin-bottom:0}#wx43 [hidden]{display:none!important}
+ #wx43 .stretch43{flex:1}#wx43 .empty43{display:grid;place-content:center;color:#aaaebe;height:95%;text-align:center;line-height:2}
+ #wx43 .large43 img{height:32vh;width:100%;cursor:zoom-out}#wx43 .large43 .pair43{display:block}
+ </style>
+ <header><h2>整理中心</h2><button data-setup>创建 / 打开收件箱</button><label><input type="checkbox" data-auto> 自动归档新投放</label><button data-close>关闭</button></header>
+ <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><button data-stop hidden>停止检测</button><output></output></div>
+ <small data-help></small>
+ <section></section>
+ <footer><button data-prev>上一页</button><span></span><button data-next>下一页</button><button data-all>选本页建议项</button><button data-none>清空</button><div class="stretch43"></div><input type="text" maxlength="80" placeholder="可指定游戏作品名"><button class="hot43" data-do></button></footer>`
+ ui.append(d)
+ const $=s=>d.querySelector(s),list=$('section'),status=$('output'),custom=$('[type=text]'),auto=$('[data-auto]'),apply=$('[data-do]')
+ const pref=p.join(c.data,'自动整理43.json'),selected=new Set(),size=20
+ let task,mode='inbox',rows=[],offset=0,busy=false,applying=false,permit=new Set(),generation=0
+ const fmt=n=>(n/1048576).toFixed(2)+' MB'
+ try{auto.checked=JSON.parse(fs.readFileSync(pref,'utf8')).root===c.image}catch{}
+ const confirmAction=msg=>window.confirm(msg)
+ auto.onchange=()=>{
+  if(auto.checked&&!confirmAction('仅在藏馆运行时每分钟检查一次统一收件箱。连续两次稳定的新投放将移动到真实目录，不明作品进入未分类，完全重复散文件进入待清理。不会自动删除。开启吗？'))auto.checked=false
+  try{fs.writeFileSync(pref,JSON.stringify({root:auto.checked?c.image:null}))}catch{auto.checked=false;status.textContent='无法保存选项'}
+ }
+ const update=()=>{
+  apply.disabled=busy||!selected.size
+  apply.textContent=(mode==='inbox'?'归档所选':'移入回收站')+' · '+selected.size
+ }
+ function lock(on){
+  busy=on
+  for(const el of d.querySelectorAll('button,input'))el.disabled=on
+  $('[data-close]').disabled=on&&applying
+  $('[data-stop]').hidden=!on||applying;$('[data-stop]').disabled=false
+  update()
+ }
+ const card=(r,title,cls='')=>'<div class="pair43">'+(/\.(png|jpe?g|webp|bmp|gif|avif|mp4|webm|mov|mkv)$/i.test(r.src)&&!r.folder?'<img alt="预览" data-src="'+esc(r.src)+'">':'')+'<div><b class="'+cls+'">'+esc(title)+'</b><br>'+esc(r.src)+'<small>'+fmt(r.bytes)+'　'+esc(r.size||'')+'　'+esc(r.note||'')+'</small></div></div>'
+ function render(){
+  generation++
+  const ticket=generation,box=mode==='inbox'
+  custom.hidden=!box
+  $('[data-all]').hidden=mode==='near'
+  for(const x of d.querySelectorAll('[data-job]'))x.classList.toggle('active43',x.dataset.job===mode)
+  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
+  offset=Math.min(offset,Math.max(0,Math.ceil(rows.length/size)-1)*size)
+  $('footer span').textContent=rows.length?(offset+1)+'–'+Math.min(offset+size,rows.length)+' / '+rows.length:'0 项'
+  $('[data-prev]').disabled=!offset;$('[data-next]').disabled=offset+size>=rows.length
+  list.innerHTML=rows.slice(offset,offset+size).map((r,j)=>{
+   const i=offset+j
+   return '<article><input type="checkbox" data-id="'+i+'" '+(selected.has(i)?'checked ':'')+(box&&!r.to?'disabled':'')+'>'+(box?card(r,r.type+' · '+(r.n||0)+' 个文件')+'<div class="pair43"><div><b class="drop43">'+esc(r.why)+'</b><br>'+esc(r.to||'留在收件箱')+(r.twin?'<small>保留 '+esc(r.twin.src)+'</small>':'')+'</div></div>':card(r.keep,'保留 · '+r.why)+card(r.drop,'建议移除','drop43'))+'</article>'
+  }).join('')||'<div class="empty43">'+(box?'收件箱暂无投放<br>首次使用请点击右上方创建收件箱':'本次没有检测到匹配项')+'</div>'
+  list.scrollTop=0;update()
+  ;(async()=>{for(const img of list.querySelectorAll('img')){
+    if(ticket!==generation||!d.open)return
+    try{const t=await remote.nativeImage.createThumbnailFromPath(img.dataset.src,{width:380,height:380});if(!t.isEmpty())img.src=t.toDataURL()}catch{}
+    if(!img.src&&/\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(img.dataset.src))img.src=pathToFileURL(img.dataset.src).href
+  }})()
+ }
+ function receive(m){
+  if(m.recycle){
+   if(!applying||!permit.delete(m.recycle)){task.send({action:'receipt',error:true});return}
+   const job=task
+   remote.shell.trashItem(m.recycle).then(()=>job.send({action:'receipt'}),()=>job.send({action:'receipt',error:true}))
+   return
+  }
+  if(m.total!==undefined){status.textContent=m.step+' / '+m.total+' · 找到 '+m.found;return}
+  applying=false;permit.clear();lock(false)
+  if(m.done){changed();if(m.auto)tell('收件箱已归档 '+m.done+' 项')}
+  if(m.path){remote.shell.openPath(m.path);status.textContent='收件箱已就绪';render();return}
+  if(m.error){status.textContent=m.error;selected.clear();render();return}
+  mode=m.mode;rows=m.rows;offset=0;selected.clear();custom.value=''
+  status.textContent=(m.done?'完成 '+m.done+' 项 · ':'')+'当前 '+rows.length+' 项'+(m.skipped?' · 跳过 '+m.skipped:'')+(m.failures?' · '+m.failures+' 项失败 '+m.reason:'')
+  if(d.open)render();else if(!auto.checked){const old=task;task=null;old?.kill();rows=[];selected.clear()}
+ }
+ function run(action){
+  if(busy)return
+  if(!task){
+   const job=task=launchJob('worker43.cjs')
+   job.on('message',receive)
+   const fail=()=>{if(task===job){task=null;rows=[];selected.clear();receive({error:'整理任务已停止，请重新检测'})}}
+   job.on('error',fail);job.on('exit',fail)
+  }
+  applying=action==='apply'||action==='auto'
+  lock(true);status.textContent=applying?'正在处理…':'正在只读检测…'
+  task.send({action,ids:[...selected],custom:custom.value.trim()})
+ }
+ for(const x of d.querySelectorAll('[data-job]'))x.onclick=()=>run(x.dataset.job)
+ $('[data-setup]').onclick=()=>run('setup')
+ $('[data-stop]').onclick=()=>task?.send({action:'stop'})
+ $('[data-close]').onclick=()=>d.close()
+ $('[data-next]').onclick=()=>{offset+=size;render()}
+ $('[data-prev]').onclick=()=>{offset-=size;render()}
+ $('[data-all]').onclick=()=>{for(let i=offset;i<Math.min(rows.length,offset+size);i++)if(mode==='inbox'?rows[i].to:!rows[i].near&&(!rows[i].drop.note||rows[i].pending))selected.add(i);render()}
+ $('[data-none]').onclick=()=>{selected.clear();render()}
+ list.onchange=e=>{const i=+e.target.dataset.id;if(e.target.checked)selected.add(i);else selected.delete(i);update()}
+ list.onclick=e=>{if(e.target.tagName==='IMG')e.target.closest('article').classList.toggle('large43')}
+ apply.onclick=()=>{
+  const box=mode==='inbox',items=[...selected].map(i=>rows[i])
+  if(!items.length)return
+  if(box&&custom.value.trim()&&items.some(r=>!['图片','视频','综合套装'].includes(r.type))){status.textContent='指定作品仅适用于图片、视频和综合套装';return}
+  const msg=box?'确认移动 '+items.length+' 项到实际归档目录？'+(custom.value.trim()?'指定游戏作品「'+custom.value.trim()+'」':''):'确认将 '+items.length+' 个建议移除文件放入 Windows 回收站？共 '+fmt(items.reduce((s,x)=>s+x.drop.bytes,0))+'。'+(mode==='near'?'相似图片可能含独有细节。':'')+'不会合并标签、评分或收藏。'
+  if(!confirmAction(msg))return
+  if(!box)permit=new Set(items.map(x=>x.drop.src))
+  run('apply')
+ }
+ d.oncancel=e=>{if(applying)e.preventDefault()}
+ d.onclose=()=>{generation++;if(busy&&!applying)task?.send({action:'stop'});if(!auto.checked&&!busy){const old=task;task=null;old?.kill();rows=[];selected.clear()}}
+ ui.querySelector('#organize43').onclick=()=>{d.showModal();if(!busy)run('inbox')}
+ const timer=setInterval(()=>{if(auto.checked&&!d.open&&!busy)run('auto')},60000)
+ window.addEventListener('beforeunload',()=>{clearInterval(timer);task?.kill()})
+ return d
+}

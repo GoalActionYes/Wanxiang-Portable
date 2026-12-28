@@ -8,8 +8,10 @@ async function scan(){
  if(!cfg.video)return new Map()
  if(!wxRuntime.online('video'))throw Error('offline')
  const ledger=require('./inventory.cjs'),protectedRoots=ledger.rules(cfg)
- const excluded=f=>protectedRoots.some(x=>ledger.contains(x,f))
+ const excluded=f=>protectedRoots.some(x=>ledger.contains(x,f))||cfg.image&&['00 收件箱','99 待清理'].some(n=>ledger.contains(path.join(cfg.image,n),f))
  const dirs=[root],result=new Map()
+ const packs=cfg.image&&path.join(cfg.image,'04 综合套装')
+ if(packs&&wxRuntime.online('image')&&!ledger.contains(root,packs)&&fs.existsSync(packs)&&fs.lstatSync(packs).isDirectory()&&fs.realpathSync.native(packs).toLowerCase()===packs.toLowerCase())dirs.push(packs)
  while(dirs.length){
   const dir=dirs.pop()
   if(excluded(dir))continue
@@ -20,7 +22,7 @@ async function scan(){
    if(!entry.isFile()||!video.test(entry.name))continue
    const id='film-'+createHash('sha256').update(f.toLowerCase()).digest('hex').slice(0,24)
    result.set(id,{id,type:'video',folder:f,title:path.parse(entry.name).name,fmt:path.extname(f).slice(1).toUpperCase(),
-    where:path.relative(root,dir)||'视频',kind:'本地视频',status:'unknown',n:0})
+    where:path.relative(ledger.contains(root,dir)?root:cfg.image,dir)||'视频',kind:'本地视频',status:'unknown',n:0})
   }
  }
  const file=path.join(cfg.data,'迁移预览.sqlite')
@@ -35,7 +37,7 @@ async function scan(){
     for(const {src:f,oldid:id,plan,stamp} of items){
      if(!video.test(f)||!ledger.contains(cfg.image,f)||excluded(f)||['只读保护','疑似项目','专用目录'].includes(plan))continue
      if(result.has(id)){result.get(id).stamp=stamp;continue}
-     if(ledger.contains(root,f)||!/^film-[a-f0-9]{24}$/.test(id))continue
+     if(ledger.contains(root,f)||ledger.contains(packs,f)||!/^film-[a-f0-9]{24}$/.test(id))continue
      result.set(id,{id,type:'video',folder:f,title:path.parse(f).name,fmt:path.extname(f).slice(1).toUpperCase(),where:path.relative(cfg.image,path.dirname(f)),kind:'跨目录视频',stamp,status:'unknown',n:0})
     }
    }

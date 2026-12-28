@@ -17,7 +17,7 @@ async function walk(progress,check=async()=>{}){
   if(++steps%24===0)await check()
   const files=[],kids=[]
   for(const e of await fs.promises.readdir(p.join(root,d),{withFileTypes:true})){
-   if(e.isSymbolicLink())continue
+   if(e.isSymbolicLink()||!d&&['00 收件箱','99 待清理'].includes(e.name))continue
    if(e.isDirectory()){if(!['.bf','$recycle.bin','system volume information'].includes(lower(e.name))&&p.join(root,d,e.name)!==wxRuntime.comic)kids.push(e.name)}
    else if(e.isFile()&&formats.test(e.name))files.push(e.name)
   }
@@ -46,6 +46,7 @@ async function build(input,progress=report){
  for(const [id] of dirs)paths.set(lower(path(dirs,id,'\\')),id)
  const all=new Map(),byDir=new Map(),byFile=new Map()
  for(const [d,names] of list){
+  if(['00 收件箱','99 待清理'].includes(d.split(p.sep)[0]))continue
   const id=paths.get(lower(d))??(!d?0:null)
   const nameset=new Map()
   if(id!==null)byDir.set(id,nameset)

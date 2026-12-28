@@ -936,7 +936,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  $('#atAll').onclick=()=>{liked=false;favUI();reset()}
  $('#atClear').onclick=reset;$('#atSync').onclick=sync
  window.addEventListener('beforeunload',()=>{killAI();stop();if(builder)builder.kill()})
- return {key,close,go(m){
+ return {key,close,sync,go(m){
   resetFolder();liked=false;leaveAI();filters.clear();search.value=m.q||''
   $('#atMode').value=$('#atSrc').value='';$('#atSort').value='recent'
   work=m.work||'';album=m.album||'';jumpRel=m.rel||'';single=!!jumpRel&&!album
