@@ -71,7 +71,12 @@ app.whenReady().then(()=>{
   save({active:id,list});setup=false;load()
  })
  ipcMain.handle('full',()=>w.setFullScreen(!w.isFullScreen()))
- ipcMain.handle('trash',(_,f)=>shell.trashItem(f))
+ ipcMain.handle('trash',(_,f)=>{
+  const profile=db.list.find(x=>x.id===db.active)
+  if(!profile)throw Error('未选择资料库')
+  require('../wanxiang/inventory.cjs').checkTrash(profile,f)
+  return shell.trashItem(f)
+ })
  ipcMain.handle('open',(_,f)=>shell.openPath(f))
  ipcMain.handle('poster',async(_,f,size)=>(await nativeImage.createThumbnailFromPath(f,size)).toDataURL())
  load()
