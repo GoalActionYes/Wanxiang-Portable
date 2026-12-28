@@ -68,7 +68,7 @@ function evidence(c,refs,skip=new Set(),allow=()=>true){
 }
 function build(refs,e,feedback=[]){
  const personal=feedback.map(x=>({...x,v:W.decode(Buffer.from(x.v,'base64')),z:x.z?unpack(Buffer.from(x.z,'base64')):null}))
- const rank=W.model(refs.concat(e.extra)),bank=new Map()
+ const rank=W.model(refs.concat(e.extra),e.cache),bank=new Map()
  for(const x of [...e.characters,...personal]){
   if(!x.role)continue
   const key=x.work+'\n'+x.role
@@ -91,7 +91,7 @@ function build(refs,e,feedback=[]){
   const a=all[0]
   return a&&{...a,gap:a.score-(all[1]?.score??0)}
  }
- return (bytes,zInput,id)=>{
+ return (bytes,zInput,id,details=false)=>{
   const base=rank(bytes,true),v=W.decode(bytes),z=zInput&&normalize(zInput)
   const scores=new Map(base.scores.map(r=>[r.name,r.score]))
   const boost=(w,b)=>scores.set(w,(scores.get(w)??base.scores[0].score-.2)+b)
@@ -105,6 +105,12 @@ function build(refs,e,feedback=[]){
   if(cc&&cc.best>=.69&&cc.gap>=.055&&cc.score>=.61){
    boost(cc.work,Math.min(.48,(cc.score-.57)*1.45+cc.gap*.48))
    if(cc.score>.73)clue=cc
+  }
+  // Unlabelled examples can support a series but cannot supply a character name.
+  if(z&&e.unlabelled?.length){
+   const row=e.unlabelled.map(x=>({work:x.work,sim:cos(z,x.z)})).sort((a,b)=>b.sim-a.sim)[0]
+   const margin=row.sim-(cc?.best||0)
+   if(row.sim>=.69&&margin>.035)boost(row.work,Math.min(.46,(row.sim-.60)*1.35+margin*.45))
   }
   const nearby=[]
   for(const row of personal){
@@ -124,7 +130,7 @@ function build(refs,e,feedback=[]){
   if(direct){scores.set(direct.work,10);clue=direct;learned=true}
   const [[name,top],[second,next]]=[...scores].sort((a,b)=>b[1]-a[1])
   const role=clue?.work===name?clue.role:''
-  return {name,second,role,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
+  return {...(details?{top,identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
  }
 }
 module.exports={build,evidence,cos,unpack}

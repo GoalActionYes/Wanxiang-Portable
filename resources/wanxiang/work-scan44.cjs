@@ -2,7 +2,7 @@
 // A short-lived child owns the inference session and releases it on exit.
 const fs=require('fs'),p=require('path'),os=require('os')
 const c=JSON.parse(process.env.WANXIANG_PROFILE),A=require('./inventory.cjs'),M=require('./match43.cjs')
-const {reference}=require('./works44.cjs'),fusion=require('./fusion45.cjs'),memory=require('./memory45.cjs'),ccip=require('./atlas-ccip.cjs')
+const recognition=require('./recognize46.cjs'),memory=require('./memory45.cjs'),ccip=require('./atlas-ccip.cjs')
 try{os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL)}catch{}
 const send=x=>{if(process.connected)process.send(x)}
 process.on('disconnect',()=>process.exit())
@@ -13,10 +13,15 @@ process.once('message',async payload=>{
   if(!Array.isArray(entries)||!entries.length||entries.length>20)throw Error('请先选择待识别的图片')
   const guards=A.rules(c)
   const skip=new Set(entries.map(x=>p.relative(c.image,x.src)))
-  const refs=reference(c,skip),e=fusion.evidence(c,refs,skip),personal=memory.list(c),rank=fusion.build(refs,e,personal)
+  const parts=recognition.prepare(c,skip,undefined,undefined,undefined,payload.scope)
+  parts.games.cache=p.join(c.data,'游戏匹配46.bin')
+  parts.animation.cache=p.join(c.data,'动漫匹配46.bin')
+  parts.cache=p.join(c.data,'分类匹配46.bin')
+  const rank=recognition.build(parts,memory.list(c),payload.scope)
   let encoder
-  if(!payload.lite&&(e.characters.some(x=>x.z)||personal.some(x=>x.z))&&ccip.available())try{encoder=await ccip.encoder()}catch{}
+  if(!payload.lite&&rank.hasRoles&&ccip.available())try{encoder=await ccip.encoder()}catch{}
   const {encode}=require('./vision-core.cjs')
+  send({coverage:true,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:!!encoder})
   let count=0
   for(const x of entries){
    let result

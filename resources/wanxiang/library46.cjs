@@ -1,0 +1,74 @@
+'use strict'
+const fs=require('fs'),p=require('path'),{DatabaseSync}=require('node:sqlite'),{createHash}=require('crypto')
+const A=require('./inventory.cjs'),M=require('./match43.cjs'),W=require('./works44.cjs'),F=require('./fusion45.cjs')
+const aliases=new Map([
+ ['chainsaw man','电锯人'],['oshi no ko','我推的孩子'],['spy x family','间谍过家家'],
+ ['cyberpunk - edgerunners','赛博朋克：边缘行者'],['更衣人偶坠入爱河（喜多川海梦）','更衣人偶坠入爱河'],['孤独摇滚！','孤独摇滚'],
+ ['ssss.gridman（宝多六花）','SSSS.GRIDMAN'],['kimi no koto ga daidaidaidaidaisuki na 100-nin no kanojo','超超超超超喜欢你的100个女朋友']
+])
+function title(name){return aliases.get(name.trim().toLowerCase())||name.trim()}
+function animeTitle(k){
+ const a=k.split(p.sep)
+ if(a[0]==='01 图库')a.shift()
+ if(a[0]!=='动漫'||a.length<3||!a[1]||a[1].length>80||/^(?:未分类|散图|其他|图片|杂图|\d+)$/.test(a[1]))return ''
+ return title(a[1])
+}
+const hash=k=>createHash('sha256').update(k.toLowerCase()).digest('hex')
+const file=c=>p.join(c.data,'作品参考46.sqlite')
+function install(c,rows){
+ const db=new DatabaseSync(file(c))
+ try{
+  db.exec('begin immediate;create table if not exists sample(k text primary key,stamp text,work text,role text,anime integer,v blob,z blob);delete from sample')
+  const put=db.prepare('insert into sample values(?,?,?,?,?,?,?)')
+  for(const r of rows){
+   const v=Buffer.from(r.v,'base64'),z=Buffer.from(r.z,'base64')
+   if(!r.rel||!r.work||!r.stamp||v.length!==512||z.length!==3072)throw Error('参考数据不完整')
+   put.run(hash(r.rel),String(r.stamp),r.work,r.role||'',+r.anime,v,z)
+  }
+  db.exec('commit')
+ }finally{db.close()}
+}
+// Never use the query path to select a work. Keys only exclude the query and stale references.
+function load(c,skip=new Set(),allow=()=>true,source=file(c)){
+ const shield=A.rules(c),extra=[],anime=[],characters=[],seen=new Set(),samples=new Map()
+ const banned=new Set([...skip].map(k=>k.toLowerCase()))
+ const safe=k=>!banned.has(k.toLowerCase())&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
+ let db,photos,features
+ try{
+  if(fs.existsSync(source)){
+   db=new DatabaseSync(source,{readOnly:true})
+   for(const x of db.prepare('select * from sample limit 2000').iterate())samples.set(x.k,x)
+  }
+  if(!fs.existsSync(p.join(c.data,'图库索引.sqlite')))return {extra,anime,characters}
+  photos=new DatabaseSync(p.join(c.data,'图库索引.sqlite'),{readOnly:true})
+  features=new DatabaseSync(p.join(c.data,'图库视觉-v1.sqlite'),{readOnly:true})
+  const lookup=features.prepare('select v from features where k=? and stamp=?')
+  const used=new Map()
+  const times=JSON.stringify([...samples.values()].map(x=>+x.stamp))
+  for(const r of photos.prepare("select rel,at from pic where instr(rel,'动漫\\')>0 or at in (select value from json_each(?))").iterate(times)){
+   const x=samples.size?samples.get(hash(r.rel)):null
+   if(x&&String(r.at)===x.stamp&&safe(r.rel)){
+    const v=W.decode(x.v),z=F.unpack(x.z)
+    if(allow(v,null)&&allow(null,z)){
+     seen.add(Buffer.from(x.v).toString('base64'))
+     const item={name:x.work,v,k:r.rel}
+     if(x.anime)anime.push(item)
+     else extra.push(item)
+     characters.push({role:x.role,work:x.work,v,z,anime:!!x.anime})
+    }
+   }
+   const name=animeTitle(r.rel)
+   if(!name||!safe(r.rel)||(used.get(name)||0)>=180)continue
+   const bytes=lookup.get(r.rel,String(r.at))?.v
+   if(bytes?.length!==512)continue
+   const k=Buffer.from(bytes).toString('base64')
+   if(seen.has(k))continue
+   const v=W.decode(bytes)
+   if(!allow(v,null))continue
+   seen.add(k);used.set(name,(used.get(name)||0)+1)
+   anime.push({name,k:r.rel,v})
+  }
+ }finally{db?.close();photos?.close();features?.close()}
+ return {extra,anime,characters}
+}
+module.exports={load,install,file,title,animeTitle,hash}

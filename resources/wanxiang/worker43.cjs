@@ -34,10 +34,11 @@ process.on('message',async m=>{
     if(stop)break
     const r=rows[i]
     try{
-     if(mode==='inbox')await org.move(r,auto?'':m.custom||m.choices?.[i]||'')
+     const kind=auto?'游戏':m.kinds?.[i]||'游戏'
+     if(mode==='inbox')await org.move(r,auto?'':m.custom||m.choices?.[i]||'',kind)
      else await org.trash(r,recycle)
      if(!auto&&mode==='inbox'&&m.teach?.[i]&&r.visualKey&&(m.custom||m.choices?.[i])){
-      try{if(require('./memory45.cjs').remember(c,m.teach[i],m.custom||m.choices[i]))learned++}catch{missed++}
+      try{if(require('./memory45.cjs').remember(c,m.teach[i],m.custom||m.choices[i],'',kind))learned++}catch{missed++}
      }
      done++;finished.add(r.src||r.drop.src)
     }catch(e){failures++;reason=e.message}

@@ -132,20 +132,20 @@ function create(c,report=()=>{},cancel=()=>false){
      if(to&&fs.existsSync(to)){to='';why='目标同名，保留原位'}
      if(to)guard(to)
      if(twin&&A.contains(box,twin.src)){to='';why='同批重复 · 等首份入库后刷新'}
-     out.push({src,to,key,bytes,type,why,twin,folder,n:rows.length,sub,visualKey:!folder&&to&&type==='图片'&&sub==='未分类'?rows[0].stamp:null})
+     out.push({src,to,key,bytes,type,why,twin,folder,n:rows.length,sub,visualKey:!folder&&to&&type==='图片'&&['未分类','动漫'].includes(sub)?rows[0].stamp:null})
     }catch(e){check();out.push({src,type:'待核对',why:e.message,bytes:0})}
    }
   }
   return out
  }
- async function move(row,custom=''){
+ async function move(row,custom='',kind='游戏'){
   refresh();check()
   const {src,key,twin}=row
   if(!row.to||!A.contains(box,src)||same(box,src))throw Error('待核对项目不可执行')
   let to=row.to
   if(custom){
-   if(!allowed(custom)||!['图片','视频','综合套装'].includes(row.type))throw Error('作品名或类型无效')
-   to=dest(row.type,p.join('游戏',custom.trim()),p.basename(src))
+   if(!['游戏','动漫'].includes(kind)||!allowed(custom)||!['图片','视频','综合套装'].includes(row.type))throw Error('作品名或类型无效')
+   to=dest(row.type,p.join(kind,custom.trim()),p.basename(src))
   }
   guard(src);guard(to)
   if(twin){

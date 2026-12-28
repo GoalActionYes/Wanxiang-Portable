@@ -36,7 +36,7 @@ function reference(c,exclude=new Set()){
  }finally{db.close()}
  return refs
 }
-function model(refs){
+function model(refs,cache){
  const groups=new Map(),mean=new Float32Array(512)
  for(const r of refs){
   if(!groups.has(r.name))groups.set(r.name,[])
@@ -54,27 +54,52 @@ function model(refs){
  }
  if(centers.length<2)throw Error('可用参考不足')
  // Class-balanced linear heads, fitted in memory on reference vectors only.
- const samples=[]
- for(let i=0;i<centers.length;i++){
-  const group=centers[i]
-  group.weights=new Float32Array(512)
-  for(const v of group.rows)samples.push({x:unit(v.map((x,k)=>x-mean[k])),y:i,w:Math.min(3,Math.pow(300/group.rows.length,.55))})
- }
- let seed=9123
- const logits=new Float64Array(centers.length)
- for(let pass=0;pass<7;pass++){
-  for(let i=samples.length-1;i>0;i--){
-   seed=seed*16807%2147483647
-   const j=seed%(i+1),v=samples[i];samples[i]=samples[j];samples[j]=v
-  }
-  for(const {x,y,w} of samples){
-   let z=0
-   for(let i=0;i<centers.length;i++)z+=logits[i]=Math.exp(dot(x,centers[i].weights))
+ // Only the linear weights are cached. Any input or ordering change invalidates them.
+ const fs=require('fs'),crypto=require('crypto')
+ const digest=crypto.createHash('sha256').update('works46-r1')
+ if(cache)for(const r of refs)digest.update(r.name).update('\0').update(r.v)
+ const key=digest.digest('hex')
+ let hit=false
+ if(cache)try{
+  const packed=fs.readFileSync(cache)
+  if(packed.length===96+centers.length*2048&&packed.toString('ascii',0,64)===key&&
+   packed.subarray(64,96).equals(crypto.createHash('sha256').update(packed.subarray(96)).digest())){
    for(let i=0;i<centers.length;i++){
-    const coef=(Number(i===y)-logits[i]/z)*w*.72/(1+.35*pass),target=centers[i].weights
-    for(let j=0;j<512;j++)target[j]+=x[j]*coef
+    const start=packed.byteOffset+96+i*2048
+    centers[i].weights=new Float32Array(packed.buffer.slice(start,start+2048))
+   }
+   hit=true
+  }
+ }catch{}
+ if(!hit){
+  const samples=[]
+  for(let i=0;i<centers.length;i++){
+   const group=centers[i]
+   group.weights=new Float32Array(512)
+   for(const v of group.rows)samples.push({x:unit(v.map((x,k)=>x-mean[k])),y:i,w:Math.min(3,Math.pow(300/group.rows.length,.55))})
+  }
+  let seed=9123
+  const logits=new Float64Array(centers.length)
+  for(let pass=0;pass<7;pass++){
+   for(let i=samples.length-1;i>0;i--){
+    seed=seed*16807%2147483647
+    const j=seed%(i+1),v=samples[i];samples[i]=samples[j];samples[j]=v
+   }
+   for(const {x,y,w} of samples){
+    let z=0
+    for(let i=0;i<centers.length;i++)z+=logits[i]=Math.exp(dot(x,centers[i].weights))
+    for(let i=0;i<centers.length;i++){
+     const coef=(Number(i===y)-logits[i]/z)*w*.72/(1+.35*pass),target=centers[i].weights
+     for(let j=0;j<512;j++)target[j]+=x[j]*coef
+    }
    }
   }
+  if(cache)try{
+   const payload=Buffer.concat(centers.map(x=>Buffer.from(x.weights.buffer)))
+   const temp=cache+'.tmp'
+   fs.writeFileSync(temp,Buffer.concat([Buffer.from(key),crypto.createHash('sha256').update(payload).digest(),payload]))
+   fs.renameSync(temp,cache)
+  }catch{}
  }
  return (b,details=false)=>{
   const q=decode(b),centered=unit(q.map((x,i)=>x-mean[i])),scores=[]
