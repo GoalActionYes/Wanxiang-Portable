@@ -107,16 +107,17 @@ function model(refs,cache){
    const best=[]
    for(const v of rows){
     const s=dot(q,v)
-    if(best.length===5&&s<=best[4])continue
+    const cap=details==='route'?32:5
+    if(best.length===cap&&s<=best[cap-1])continue
     let i=0
     while(i<best.length&&best[i]>s)i++
     best.splice(i,0,s)
-    if(best.length>5)best.pop()
+    if(best.length>cap)best.pop()
    }
-   const avg=best.reduce((a,b)=>a+b,0)/best.length
+   const avg=best.slice(0,5).reduce((a,b)=>a+b,0)/Math.min(best.length,5)
    const similarity=best[0],support=best[2],population=Math.log(rows.length/100)
    const score=.52*similarity+.48*avg+.16*dot(centered,center)-.012*population+.055*dot(centered,weights)
-   scores.push({name,score,similarity,support})
+   scores.push({name,score,similarity,support,...(details==='route'?{neighbors:best}:{})})
   }
   scores.sort((a,b)=>b.score-a.score)
   const [a,b2]=scores,gap=a.score-b2.score

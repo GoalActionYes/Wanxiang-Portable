@@ -22,7 +22,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  #wx43 [data-trial44]{font-size:14px;line-height:1.6;color:#b9dfd1;user-select:text}
  </style>
  <header><h2>整理中心</h2><button data-setup>创建 / 打开收件箱</button><label><input type="checkbox" data-auto> 自动归档新投放</label><button data-close>关闭</button></header>
- <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><select aria-label="作品识别范围" data-scope46><option value="auto">自动识别</option><option value="game">仅游戏</option><option value="anime">仅动漫</option></select><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><label title="跳过较慢的 CCIP 分析，仍参考图库角色标签和本地纠正记录"><input type="checkbox" data-lite45> 轻量识别</label><button data-undo45>撤销上次学习</button><button data-stop hidden>停止检测</button><output></output></div>
+ <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><select aria-label="作品识别范围" data-scope46><option value="auto">游戏与动漫 · 自动</option><option value="game">仅游戏</option><option value="anime">仅动漫</option></select><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><label title="跳过较慢的 CCIP 分析，仍参考图库角色标签和本地纠正记录"><input type="checkbox" data-lite45> 轻量识别</label><button data-undo45>撤销上次学习</button><button data-stop hidden>停止检测</button><output></output></div>
  <small data-coverage46></small><div data-trial44></div><small data-help></small>
  <section></section>
  <footer><button data-prev>上一页</button><span></span><button data-next>下一页</button><button data-all>选本页建议项</button><button data-none>清空</button><div class="stretch43"></div><select data-manual46 aria-label="批量指定类别"><option>游戏</option><option>动漫</option></select><input type="text" maxlength="80" placeholder="可指定作品名"><button class="hot43" data-do></button></footer>`
@@ -53,7 +53,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  }
  const card=(r,title,cls='')=>'<div class="pair43">'+(/\.(png|jpe?g|webp|bmp|gif|avif|mp4|webm|mov|mkv)$/i.test(r.src)&&!r.folder?'<img alt="预览" data-src="'+esc(r.src)+'">':'')+'<div><b class="'+cls+'">'+esc(title)+'</b><br>'+esc(r.src)+'<small>'+fmt(r.bytes)+'　'+esc(r.size||'')+'　'+esc(r.note||'')+'</small></div></div>'
  function note45(x){
-  return (x.kind||'游戏')+' · '+(x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.role?'可能是 '+x.role+' · ':'')
+  return (x.uncertain?'游戏和动漫都有可能 · 首选 ':'')+(x.kind||'游戏')+' · '+(x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.role?'可能是 '+x.role+' · ':'')
  }
  function correction(x,i){
   return '<details><summary style="cursor:pointer;color:#eac181">纠正并学习</summary><select aria-label="正确分类" data-kind46><option>游戏</option><option '+(x.kind==='动漫'?'selected':'')+'>动漫</option></select><input type="text" data-work45 maxlength="80" placeholder="正确作品名" value="'+esc(x.name)+'"><input type="text" data-role45 maxlength="60" placeholder="角色名（可选）" value="'+esc(x.exact&&x.role||'')+'"><button data-save45="'+i+'">记住</button><small>只保存本地识别特征，不移动图片</small></details>'
@@ -65,7 +65,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    const added=memory.remember(c,x,work,role,kind)
    if(x.name!==work)x.secondKind=x.kind
    x.second=x.name===work?x.second:x.name
-   Object.assign(x,{name:work,kind,role,learned:true,exact:true,high:true})
+   Object.assign(x,{name:work,kind,role,third:'',uncertain:false,learned:true,exact:true,high:true})
    status.textContent=(added?'已学习 · ':'已记住 · ')+work+(role?' / '+role:'')
    slot.open=false
    return true
@@ -82,8 +82,12 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    status.textContent=name?'已撤销「'+name+'」的上次学习，请重新识别。已归档文件不变':'没有可撤销的学习记录'
   }catch{status.textContent='无法撤销，请检查本机数据目录'}
  }
+ function options47(x){
+  const choices=[[x.name,x.kind],[x.second,x.secondKind],[x.third,x.thirdKind]]
+  return choices.filter(([name,kind],j)=>name&&choices.findIndex(([w,k])=>w===name&&k===kind)===j)
+ }
  function kindOf(r){
-  return r.choice===r.look?.second?r.look?.secondKind||'游戏':r.look?.kind||'游戏'
+  return r.choiceKind||r.look?.kind||'游戏'
  }
  function render(){
   generation++
@@ -93,13 +97,13 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   $('[data-look44]').disabled=!rows.slice(offset,offset+size).some(r=>r.visualKey)
   $('[data-all]').hidden=mode==='near'
   for(const x of d.querySelectorAll('[data-job]'))x.classList.toggle('active43',x.dataset.job===mode)
-  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。看图识别仅分析本页未分类散图，点候选可修改归档建议，再次点击可取消。确认归档时学习你指定的作品，也可单独纠正学习。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
+  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。自动识别会逐张判断游戏和动漫。类别接近时会同时列出两类候选，点选即可预览归档路径。确认归档时学习你指定的作品，也可单独纠正学习。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
   offset=Math.min(offset,Math.max(0,Math.ceil(rows.length/size)-1)*size)
   $('footer span').textContent=rows.length?(offset+1)+'–'+Math.min(offset+size,rows.length)+' / '+rows.length:'0 项'
   $('[data-prev]').disabled=!offset;$('[data-next]').disabled=offset+size>=rows.length
   const choices=(r,i)=>{
    if(!r.look)return r.failed?'<small>无法识别 · 保留未分类</small>':''
-   return '<small>'+esc(note45(r.look))+(r.look.high?'画面较匹配 · 请核对':r.look.suggest?'画面候选 · 请核对':'低把握 · 建议保留未分类')+'</small>'+[r.look.name,r.look.second].map((x,j)=>'<button class="pick44 '+(x===r.choice?'on44':'')+'" data-entry="'+i+'" data-pick="'+j+'">'+esc((j?r.look.secondKind:r.look.kind)||'游戏')+' · '+esc(x)+'</button>').join('')+correction(r.look,i)
+   return '<small>'+esc(note45(r.look))+(r.look.high?'画面较匹配 · 请核对':r.look.suggest?'画面候选 · 请核对':'低把握 · 建议保留未分类')+'</small>'+options47(r.look).map(([x,kind],j)=>'<button class="pick44 '+(x===r.choice&&kind===r.choiceKind?'on44':'')+'" data-entry="'+i+'" data-pick="'+j+'">'+esc(kind||'游戏')+' · '+esc(x)+'</button>').join('')+correction(r.look,i)
   }
   list.innerHTML=rows.slice(offset,offset+size).map((r,j)=>{
    const i=offset+j
@@ -169,7 +173,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    if(x){n++;if(x.high)strong++}
    if(one){
     const show=()=>{
-     trial.textContent=x?('单图试识别　'+note45(x)+(x.high?'较匹配':x.suggest?'待核对':'低把握')+'　首选 '+x.name+'　备选 '+(x.secondKind||'游戏')+' · '+x.second+'　·　未更改文件'):'图片不可读、受保护或超过 48 MB'
+     trial.textContent=x?('单图试识别　'+note45(x)+(x.high?'较匹配':x.suggest?'待核对':'低把握')+'　首选 '+x.name+'　备选 '+(x.secondKind||'游戏')+' · '+x.second+(x.third?'　另一候选 '+x.thirdKind+' · '+x.third:'')+'　·　未更改文件'):'图片不可读、受保护或超过 48 MB'
      if(x){
       trial.insertAdjacentHTML('beforeend',correction(x,-1))
       const btn=trial.querySelector('[data-save45]')
@@ -181,7 +185,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    else {
     const r=rows[m.index]
     r.look=x;r.failed=!x
-    if(r.choice&&(!x||![x.name,x.second].includes(r.choice))){r.choice='';selected.delete(m.index)}
+    if(r.choice&&(!x||!options47(x).some(([w,k])=>w===r.choice&&k===r.choiceKind))){r.choice='';r.choiceKind='';selected.delete(m.index)}
    }
   })
   job.send({entries,scope:$('[data-scope46]').value,lite:$('[data-lite45]').checked})
@@ -214,8 +218,8 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   }
   const btn=e.target.closest('[data-entry]')
   if(btn){
-   const i=+btn.dataset.entry,r=rows[i],v=btn.dataset.pick==='0'?r.look.name:r.look.second
-   r.choice=r.choice===v?'':v
+   const i=+btn.dataset.entry,r=rows[i],[v,kind]=options47(r.look)[+btn.dataset.pick]
+   r.choice=r.choice===v&&r.choiceKind===kind?'':v;r.choiceKind=r.choice?kind:''
    if(r.choice)selected.add(i);else selected.delete(i)
    const y=list.scrollTop;render();list.scrollTop=y;return
   }
@@ -232,7 +236,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  }
  d.oncancel=e=>{if(applying)e.preventDefault()}
  d.onclose=()=>{generation++;if(vision)stopVision("已停止");if(busy&&!applying)task?.send({action:'stop'});if(!auto.checked&&!busy){const old=task;task=null;old?.kill();rows=[];selected.clear()}}
- ui.querySelector('#organize43').onclick=()=>{d.showModal();if(!busy)run('inbox')}
+ ui.querySelector('#organize43').onclick=()=>{$('[data-scope46]').value='auto';$('[data-manual46]').value='游戏';d.showModal();if(!busy)run('inbox')}
  const timer=setInterval(()=>{if(auto.checked&&!d.open&&!busy)run('auto')},60000)
  window.addEventListener('beforeunload',()=>{clearInterval(timer);vision?.kill();task?.kill()})
  return d
