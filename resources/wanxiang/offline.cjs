@@ -74,7 +74,7 @@ function connect(root){
    refresh();fail(e.message.includes('full')?'离线空间已满，可先解除其他书的固定':'缓存暂不可写')
   }
  }
- return {begin,read,save,pin,fail,has:n=>stored.has(n),get pinned(){return pinned},get meta(){return meta},get reason(){return reason},
+ return {begin,read,save,pin,fail,has:n=>stored.has(n),matches:(n,stamp)=>stored.get(n)===stamp,get pinned(){return pinned},get meta(){return meta},get reason(){return reason},
   report(){return {stored:stored.size,total:meta?.names.length||0,pinned,reason}},close:()=>db.close()}
 }
 module.exports={connect}

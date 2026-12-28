@@ -4,7 +4,11 @@ const wxRuntime=require('./runtime.cjs')
 module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books,showEnd,onRemoved,recycleShell,onRead}){
  const {spawn}=require('node:child_process')
  const exe=wxRuntime.node
- const area=$('#pages'),deck=$('#deck'),nextFrame=()=>new Promise(ok=>requestAnimationFrame(ok))
+ const area=$('#pages'),deck=$('#deck'),nextFrame=()=>new Promise(ok=>{
+  // A hidden or occluded window may stop receiving animation frames.
+  const frame=requestAnimationFrame(()=>{clearTimeout(timer);ok()})
+  const timer=setTimeout(()=>{cancelAnimationFrame(frame);ok()},50)
+ })
  const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
  let live=null,counter=0,closed=false
  function connection(onStatus){
@@ -57,6 +61,10 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
   }
   return {ask,close}
  }
+ function slow(s,stage,start){
+  const elapsed=Math.round(performance.now()-start)
+  if(elapsed>=1000&&s.io)s.io.ask('timing',{stage,elapsed}).catch(()=>{})
+ }
  const ready=s=>s===live&&!s.paused&&!closed
  function cacheStatus(s,r){
   if(!r||s!==live||s.paused)return
@@ -64,7 +72,9 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
   const note=s.cache?.reason
   s.cache=r
   if(had&&!r.offline){
-   s.skipped.clear();tell('已重新连接，可继续阅读')
+   const silent=s.wasPreview
+   s.wasPreview=false
+   s.skipped.clear();if(!silent)tell('已重新连接，可继续阅读')
    if(!s.pending)prime(s,s.focus||s.page)
   }
   if(r.reason&&!note)tell(r.reason)
@@ -108,7 +118,7 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
   pin.disabled=!!s.paused||!s.names
   pin.textContent=c.pinned?(c.stored===n?'已离线 ✓':'缓存 '+(c.stored||0)+'/'+n):'整本离线'
   pin.title=c.reason||(c.stored||0)+' / '+n+' 页已缓存 · '+(c.pinned?'点击解除固定':'点击缓存整本，自动缓存和固定共用 2 GiB')
-  $('#link').textContent=c.offline&&!s.paused?'离线缓存':s.paused?'连接中断':s.pending?'读取中':'已连接'
+  $('#link').textContent=c.offline&&!s.paused?(c.provisional?'本机缓存 · 核对中':'离线缓存'):s.paused?'连接中断':s.pending?'读取中':'已连接'
   $('#link').className=s.paused||s.cache?.offline?'offline':s.pending?'busy':''
  }
  function flush(s){
@@ -210,7 +220,8 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
    if(!ready(s)||s.pool.get(i)!==item)return
    const im=new Image();im.decoding='async';im.draggable=false;im.dataset.page=i;im.alt='第 '+i+' 页'
    item.url=URL.createObjectURL(new Blob([v.bytes]));im.src=item.url;v=null
-   try{await im.decode()}catch{throw Error('decode')}
+   const decode=performance.now()
+   try{await im.decode()}catch{throw Error('decode')}finally{slow(s,'decode',decode)}
    if(!ready(s)||s.pool.get(i)!==item){drop(item);return}
    item.im=im
    if(s.scroll){put(s,i);if(!s.pending)track(s)}
@@ -257,7 +268,9 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
    if(!ready(s)||id!==s.token||!im)return
    if(s.scroll){put(s,i);locate(s,i,f)}
    else{deck.replaceChildren(im);area.scrollTop=0;area.scrollLeft=0}
+   const frameStart=performance.now()
    await nextFrame()
+   slow(s,'frame',frameStart)
    if(!ready(s)||id!==s.token)return
    if(s.scroll)locate(s,i,f)
    if(!im.naturalWidth||!im.isConnected)throw Error('decode')
@@ -278,11 +291,14 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
   deck.replaceChildren();label(s)
   if(!auto)veil('正在打开漫画',requested?'正在定位标签页':m.page?'从第 '+m.page+' 页继续':'')
   try{
+   const started=performance.now(),start=Date.now()
    s.io=connection(r=>cacheStatus(s,r))
-   const result=await s.io.ask('open',{folder:b.folder,type:b.type,localOnly:!!previous?.localOnly},b.type?24000:6500)
+   const result=await s.io.ask('open',{start,folder:b.folder,type:b.type,localOnly:!!previous?.localOnly,
+    resume:!previous&&!requested&&!b.type?m.file:null,signature:m.stamp},b.type?24000:m.file?12500:6500)
    if(!ready(s))return
    if(s.expected&&result.signature!==s.expected)throw Error('changed')
    s.names=result.names.sort((a,b)=>dom.orderBy(a,b,'simple-numeric'))
+   s.wasPreview=!!result.provisional
    s.signature=result.signature;cacheStatus(s,result)
    let target=m.page||1
    if(requested||m.file){target=s.names.indexOf(requested||m.file)+1;if(!target)throw Error('changed')}
@@ -290,13 +306,24 @@ module.exports=function createReader({$,dom,p,win,info,save,draw,tell,veil,books
    makeCells(s)
    await show(s,target,requested?0:m.offset||0)
    if(!ready(s))return
+   slow(s,'first-page',started)
    let busy=false,tick=0
-   s.heartbeat=setInterval(async()=>{
+   const verify=async()=>{
     if(!ready(s)||busy||s.removing)return
     busy=true;s.checking=true
-    try{cacheStatus(s,await s.io.ask('check',{full:++tick%6===0},s.cache?.offline?9500:3700))}
-    catch(e){problem(s,e)}finally{busy=false;s.checking=false}
-   },2200)
+    try{cacheStatus(s,await s.io.ask('check',{full:++tick%6===0},s.cache?.provisional?25000:s.cache?.offline?9500:3700))}
+    catch(e){
+     if(ready(s)&&s.wasPreview&&['changed','stale'].includes(e.message))return open(s.b,{failures:s.failures},false)
+     if(ready(s)&&e.message==='stale')return open(s.b,s,true)
+     if(ready(s)&&s.cache?.offline&&e.message==='timeout'){
+      // Keep the cached page visible while the original volume is unresponsive.
+      s.localOnly=true;return open(s.b,s,true)
+     }
+     problem(s,e)
+    }finally{busy=false;s.checking=false}
+   }
+   s.heartbeat=setInterval(verify,2200)
+   if(result.provisional)void verify()
   }catch(e){problem(s,e)}
  }
  async function removePage(){

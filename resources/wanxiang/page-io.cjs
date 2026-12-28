@@ -3,6 +3,24 @@ const wxRuntime=require('./runtime.cjs')
 // Only this process opens originals. Its IPC endpoint is inherited from the local reader.
 const fs=require('node:fs'), io=fs.promises, p=require('node:path'), {createHash,randomUUID}=require('node:crypto')
 const cache=p.join(wxRuntime.data,'阅读缓存')
+// One bounded local diagnostic file. No names, paths or image content.
+const slowLog=p.join(wxRuntime.data,'续读慢请求.json')
+function record(op,start,code){
+ const elapsed=Math.round(performance.now()-start)
+ if(elapsed<1000&&!code)return
+ const row={at:Date.now(),op,elapsed,code:code||'ok',offline,provisional}
+ try{
+  let logs=[]
+  try{logs=JSON.parse(fs.readFileSync(slowLog,'utf8'))}catch{}
+  if(!Array.isArray(logs))logs=[]
+  fs.writeFileSync(slowLog,JSON.stringify([...logs.slice(-19),row]))
+ }catch{}
+}
+async function timed(op,fn){
+ const start=performance.now()
+ try{const value=await fn();record(op,start);return value}
+ catch(e){record(op,start,/^E[A-Z0-9]+$/.test(e.code)?e.code:'failed');throw e}
+}
 const digest=s=>createHash('sha256').update(s).digest('hex')
 const maxCache=192*1024*1024
 const pageTrash=require('./page-trash.cjs'),shown=new Map()
@@ -25,7 +43,10 @@ function prune(){
   try{fs.unlinkSync(p.join(cache,file));entries.delete(file);cacheBytes-=meta.n}catch{}
  }
 }
+let indexed=false
 function init(){
+ if(indexed)return
+ indexed=true
  try{
   fs.mkdirSync(cache,{recursive:true})
   for(const f of fs.readdirSync(cache)){
@@ -47,7 +68,7 @@ async function thumb(file,buf){
  }catch{try{await io.unlink(tmp)}catch{}}
 }
 async function list(){
- const names=volume?volume.names:(await io.readdir(root,{withFileTypes:true})).filter(x=>x.isFile()&&/\.(webp|png|jpe?g|bmp|gif|avif)$/i.test(x.name)).map(x=>x.name).sort()
+ const names=volume?volume.names:(await timed('list',()=>io.readdir(root,{withFileTypes:true}))).filter(x=>x.isFile()&&/\.(webp|png|jpe?g|bmp|gif|avif)$/i.test(x.name)).map(x=>x.name).sort()
  if(!names.length)throw Error('empty')
  const fp=digest(JSON.stringify(names))
  if(signature&&signature!==fp)throw Error('changed')
@@ -55,33 +76,52 @@ async function list(){
  return {names,signature}
 }
 
+let provisional=false,reconnecting=null
+const provisionalPages=new Map()
 let disk=null,kind=null,offline=false,doc=null,active=0,busy=false,timer=0,targets=[],cursor=0,ended=false
 function report(){
- return {offline,...(disk?.report()||{reason:'缓存不可用'})}
+ return {offline,provisional,...(disk?.report()||{reason:'缓存不可用'})}
 }
 function notify(){if(process.connected)process.send({cache:report()},()=>{})}
 const stamp=st=>st.size+'/'+st.mtimeMs
 async function origin(){
- const st=await io.stat(root)
+ const st=await timed('folder',()=>io.stat(root))
  if(kind?!st.isFile():!st.isDirectory())throw Error('empty')
  return kind?stamp(st):''
 }
 async function openSource(){
- const source=await origin()
+ // Directory listing and drive metadata may block independently on a sleeping USB disk.
+ const [source,folderList]=kind?[await origin(),null]:await Promise.all([origin(),list()])
  if(doc&&doc.source!==source)throw Error('changed')
  if(kind&&!volume)volume=await require('./volumes.cjs').open(root,kind)
- const listData=await list()
+ const listData=folderList||await list()
+ if(!kind&&offline){
+  // Validate everything actually shown from the local snapshot before enabling Delete.
+  for(const [name,ticket] of provisionalPages){
+   if(!allowed.has(name)||p.basename(name)!==name)throw Error('changed')
+   const st=await timed('validate',()=>io.lstat(p.join(root,name)))
+   if(!st.isFile()||!disk.matches(name,stamp(st)))throw Error('stale')
+   shown.set(name,{ticket,identity:pageTrash.identity(st)})
+  }
+  provisionalPages.clear()
+ }
  doc={...listData,source}
  if(disk)try{disk.begin(doc)}catch{try{disk.close()}catch{}disk=null}
- offline=false
+ offline=false;provisional=false
  return doc
 }
 async function initBook(m){
  if(root||!p.isAbsolute(m.folder))throw Error('changed')
  root=m.folder;kind=m.type||null
  try{disk=require('./offline.cjs').connect(root)}catch{}
- if(!kind)init()
+
  try{
+  if(!kind&&!m.localOnly&&m.resume&&m.signature&&disk?.meta?.signature===m.signature&&
+    disk.meta.names.includes(m.resume)&&disk.has(m.resume)&&p.basename(m.resume)===m.resume){
+   doc=disk.meta;signature=doc.signature;allowed=new Set(doc.names)
+   provisional=offline=true
+   return {...doc,...report()}
+  }
   if(m.localOnly&&disk?.meta)throw Error('offline')
   await openSource()
  }catch(e){
@@ -99,11 +139,15 @@ function lost(){
 }
 async function check(full){
  try{
-  if(offline){await openSource();notify();arm()}
+  if(offline){
+   reconnecting=openSource()
+   try{await reconnecting}finally{reconnecting=null;provisional=false}
+   notify();arm()
+  }
   else if(volume)await volume.guard()
   else{await origin();if(full)await list()}
  }catch(e){
-  if(e.message==='changed'||e.message==='empty'||!disk?.report().stored)throw e
+  if(e.message==='changed'||e.message==='stale'||e.message==='empty'||!disk?.report().stored)throw e
   lost()
  }
  return report()
@@ -112,8 +156,12 @@ async function fetchPage(name,size,raw,background=false,ticket){
  if(!allowed?.has(name))throw Error('changed')
  if(offline){
   const bytes=disk?.read(name)
-  if(bytes)return {bytes,hit:true}
-  throw Error('uncached')
+  if(bytes){
+   if(ticket&&!kind)provisionalPages.set(name,ticket)
+   return {bytes,hit:true}
+  }
+  if(reconnecting)await reconnecting
+  if(offline)throw Error('uncached')
  }
  try{
   const result=await original({name,size,raw,background,ticket})
@@ -155,7 +203,7 @@ async function original({name,size,raw,background,ticket}){
   if(keep)disk?.save(name,doc.source,bytes)
   return {bytes}
  }
- const file=p.join(root,name),st=await io.lstat(file)
+ const file=p.join(root,name),st=await timed('page-info',()=>io.lstat(file))
  if(!st.isFile())throw Error('changed')
  if(!background&&ticket)shown.set(name,{ticket,identity:pageTrash.identity(st)})
  const version=stamp(st)
@@ -163,7 +211,7 @@ async function original({name,size,raw,background,ticket}){
  if(background){
   if(!saved){
    if(st.size>96*1024*1024)throw Error('size')
-   const payload=await io.readFile(file)
+   const payload=await timed('original',()=>io.readFile(file))
    if(payload.length!==st.size)throw Error('truncated')
    disk?.save(name,version,payload)
   }
@@ -171,13 +219,13 @@ async function original({name,size,raw,background,ticket}){
  }
  const key=digest(JSON.stringify([root,name,st.size,st.mtimeMs,size,'v2']))+'.preview'
  const keep=!raw&&/\.(jpe?g|webp|png|avif)$/i.test(name)
- if(keep&&entries.has(key)){
+ if(keep&&(!indexed||entries.has(key))){
   try{
    const bytes=await io.readFile(p.join(cache,key))
-   if(bytes.length>40&&((bytes[0]===255&&bytes[1]===216)||(bytes[0]===137&&bytes[1]===80))){entries.get(key).at=Date.now();return {bytes,hit:true}}
+   if(bytes.length>40&&((bytes[0]===255&&bytes[1]===216)||(bytes[0]===137&&bytes[1]===80))){if(entries.has(key))entries.get(key).at=Date.now();return {bytes,hit:true}}
   }catch{}
  }
- const bytes=saved||await io.readFile(file)
+ const bytes=saved||await timed('original',()=>io.readFile(file))
  if(bytes.length!==st.size||!bytes.length)throw Error('truncated')
  if(!saved)disk?.save(name,version,bytes)
  if(!keep)return {bytes}
@@ -187,7 +235,7 @@ async function original({name,size,raw,background,ticket}){
   if(width*height<5000000||(size<0?width<=-size*1.15:height<=size*1.15))return {bytes}
   const resized=img.rotate().resize({...(size<0?{width:-size}:{height:size}),withoutEnlargement:true,kernel:'linear',fastShrinkOnLoad:true})
   const small=hasAlpha?await resized.png({compressionLevel:1}).toBuffer():await resized.jpeg({quality:94,chromaSubsampling:'4:4:4'}).toBuffer()
-  await thumb(key,small)
+  setImmediate(()=>{if(!ended){init();void thumb(key,small)}})
   return {bytes:small,reduced:true}
  }catch{return {bytes}}
 }
@@ -205,8 +253,15 @@ process.on('message',async m=>{
  const {id,op}=m
  try{
   let value
-  if(op==='open')value=await initBook(m)
-  else if(op==='check')value=await check(m.full)
+  if(op==='open'){
+   if(m.start)record('worker-start',performance.now()-Math.max(0,Date.now()-m.start))
+   value=await timed('open',()=>initBook(m))
+  }
+  else if(op==='timing'){
+   if(['first-page','decode','frame'].includes(m.stage)&&Number.isFinite(m.elapsed))record(m.stage,performance.now()-m.elapsed)
+   value=true
+  }
+  else if(op==='check')value=await timed('verify',()=>check(m.full))
   else if(op==='trashCheck'){
    const rec=shown.get(m.name)
    if(kind||offline||!rec||rec.ticket!==m.ticket||!allowed.has(m.name)||allowed.size<2||signature!==m.signature)throw Error('changed')
@@ -232,10 +287,10 @@ process.on('message',async m=>{
    disk.pin(!disk.pinned);cursor=0;arm();value=report()
   }else if(op==='page'){
    active++
-   try{value=await fetchPage(m.name,m.size,m.raw,false,m.ticket)}
+   try{value=await timed('page',()=>fetchPage(m.name,m.size,m.raw,false,m.ticket))}
    finally{active--;arm()}
   }
   else throw Error('unknown')
   send({id,value})
- }catch(e){send({id,err:e.code||(['empty','changed','truncated','decode','offline','uncached','cache'].includes(e.message)?e.message:'io')})}
+ }catch(e){send({id,err:e.code||(['empty','changed','stale','truncated','decode','offline','uncached','cache'].includes(e.message)?e.message:'io')})}
 })
