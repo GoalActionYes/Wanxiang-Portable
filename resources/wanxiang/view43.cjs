@@ -17,15 +17,19 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  #wx43 input{accent-color:#eac181}#wx43 footer{margin-bottom:0}#wx43 [hidden]{display:none!important}
  #wx43 .stretch43{flex:1}#wx43 .empty43{display:grid;place-content:center;color:#aaaebe;height:95%;text-align:center;line-height:2}
  #wx43 .large43 img{height:32vh;width:100%;cursor:zoom-out}#wx43 .large43 .pair43{display:block}
+ #wx43 .pick44{margin:5px 6px 0 0;font-size:12px;padding:6px 9px}#wx43 .pick44.on44{color:#101a17;background:#a0dbc6}
+ #wx43 [data-trial44]{font-size:14px;line-height:1.6;color:#b9dfd1;user-select:text}
  </style>
  <header><h2>整理中心</h2><button data-setup>创建 / 打开收件箱</button><label><input type="checkbox" data-auto> 自动归档新投放</label><button data-close>关闭</button></header>
- <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><button data-stop hidden>停止检测</button><output></output></div>
- <small data-help></small>
+ <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><button data-stop hidden>停止检测</button><output></output></div>
+ <div data-trial44></div><small data-help></small>
  <section></section>
  <footer><button data-prev>上一页</button><span></span><button data-next>下一页</button><button data-all>选本页建议项</button><button data-none>清空</button><div class="stretch43"></div><input type="text" maxlength="80" placeholder="可指定游戏作品名"><button class="hot43" data-do></button></footer>`
  ui.append(d)
  const $=s=>d.querySelector(s),list=$('section'),status=$('output'),custom=$('[type=text]'),auto=$('[data-auto]'),apply=$('[data-do]')
  const pref=p.join(c.data,'自动整理43.json'),selected=new Set(),size=20
+ let vision
+ const trial=$('[data-trial44]')
  let task,mode='inbox',rows=[],offset=0,busy=false,applying=false,permit=new Set(),generation=0
  const fmt=n=>(n/1048576).toFixed(2)+' MB'
  try{auto.checked=JSON.parse(fs.readFileSync(pref,'utf8')).root===c.image}catch{}
@@ -50,15 +54,21 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   generation++
   const ticket=generation,box=mode==='inbox'
   custom.hidden=!box
+  $('[data-look44]').hidden=!box
+  $('[data-look44]').disabled=!rows.slice(offset,offset+size).some(r=>r.visualKey)
   $('[data-all]').hidden=mode==='near'
   for(const x of d.querySelectorAll('[data-job]'))x.classList.toggle('active43',x.dataset.job===mode)
-  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
+  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。看图识别仅分析本页未分类散图，点候选可修改归档建议，再次点击可取消。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
   offset=Math.min(offset,Math.max(0,Math.ceil(rows.length/size)-1)*size)
   $('footer span').textContent=rows.length?(offset+1)+'–'+Math.min(offset+size,rows.length)+' / '+rows.length:'0 项'
   $('[data-prev]').disabled=!offset;$('[data-next]').disabled=offset+size>=rows.length
+  const choices=(r,i)=>{
+   if(!r.look)return r.failed?'<small>无法识别 · 保留未分类</small>':''
+   return '<small>'+(r.look.high?'画面较匹配 · 请核对':r.look.suggest?'画面候选 · 请核对':'低把握 · 建议保留未分类')+'</small>'+[r.look.name,r.look.second].map((x,j)=>'<button class="pick44 '+(x===r.choice?'on44':'')+'" data-entry="'+i+'" data-pick="'+j+'">'+esc(x)+'</button>').join('')
+  }
   list.innerHTML=rows.slice(offset,offset+size).map((r,j)=>{
    const i=offset+j
-   return '<article><input type="checkbox" data-id="'+i+'" '+(selected.has(i)?'checked ':'')+(box&&!r.to?'disabled':'')+'>'+(box?card(r,r.type+' · '+(r.n||0)+' 个文件')+'<div class="pair43"><div><b class="drop43">'+esc(r.why)+'</b><br>'+esc(r.to||'留在收件箱')+(r.twin?'<small>保留 '+esc(r.twin.src)+'</small>':'')+'</div></div>':card(r.keep,'保留 · '+r.why)+card(r.drop,'建议移除','drop43'))+'</article>'
+   return '<article><input type="checkbox" data-id="'+i+'" '+(selected.has(i)?'checked ':'')+(box&&!r.to?'disabled':'')+'>'+(box?card(r,r.type+' · '+(r.n||0)+' 个文件')+'<div class="pair43"><div><b class="drop43">'+esc(r.why)+'</b><br>'+esc(r.choice?p.join(c.image,'01 图库','游戏',r.choice,p.basename(r.src)):r.to||'留在收件箱')+choices(r,i)+(r.twin?'<small>保留 '+esc(r.twin.src)+'</small>':'')+'</div></div>':card(r.keep,'保留 · '+r.why)+card(r.drop,'建议移除','drop43'))+'</article>'
   }).join('')||'<div class="empty43">'+(box?'收件箱暂无投放<br>首次使用请点击右上方创建收件箱':'本次没有检测到匹配项')+'</div>'
   list.scrollTop=0;update()
   ;(async()=>{for(const img of list.querySelectorAll('img')){
@@ -93,31 +103,73 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   }
   applying=action==='apply'||action==='auto'
   lock(true);status.textContent=applying?'正在处理…':'正在只读检测…'
-  task.send({action,ids:[...selected],custom:custom.value.trim()})
+  task.send({action,ids:[...selected],choices:Object.fromEntries([...selected].map(i=>[i,rows[i]?.choice])),custom:custom.value.trim()})
  }
  for(const x of d.querySelectorAll('[data-job]'))x.onclick=()=>run(x.dataset.job)
  $('[data-setup]').onclick=()=>run('setup')
- $('[data-stop]').onclick=()=>task?.send({action:'stop'})
+ function stopVision(msg){
+  const job=vision;vision=null;job?.kill()
+  lock(false);status.textContent=msg
+  if(d.open)render()
+ }
+ function identify(entries,one=false){
+  if(busy||!entries.length)return
+  trial.textContent=''
+  lock(true);status.textContent='本机正在比对作品参考图…'
+  const job=vision=launchJob('work-scan44.cjs')
+  let n=0,strong=0
+  const fail=()=>{if(vision===job)stopVision('识别未完成，原文件不变')}
+  job.on('exit',fail);job.on('error',fail)
+  job.on('message',m=>{
+   if(job!==vision)return
+   if(m.error||m.finished){stopVision(m.error||('已识别 '+n+' / '+entries.length+' · 较匹配 '+strong+' · 仅供核对'));return}
+   status.textContent='看图识别 '+m.count+' / '+entries.length
+   const x=m.result
+   if(x){n++;if(x.high)strong++}
+   if(one)trial.textContent=x?('单图试识别　'+(x.high?'较匹配':x.suggest?'待核对':'低把握')+'　首选 '+x.name+'　备选 '+x.second+'　·　未更改文件'):'图片不可读、受保护或超过 48 MB'
+   else {
+    const r=rows[m.index]
+    r.look=x;r.failed=!x
+    if(r.choice&&(!x||![x.name,x.second].includes(r.choice))){r.choice='';selected.delete(m.index)}
+   }
+  })
+  job.send(entries)
+ }
+ $('[data-look44]').onclick=()=>identify(rows.slice(offset,offset+size).flatMap((r,j)=>r.visualKey?[{src:r.src,index:j+offset,key:r.visualKey}]:[]))
+ $('[data-one44]').onclick=async()=>{
+  const {filePaths}=await remote.dialog.showOpenDialog(null,{properties:['openFile']})
+  if(filePaths?.length&&d.open)identify([{src:filePaths[0],index:0}],true)
+ }
+ $('[data-stop]').onclick=()=>vision?stopVision('已停止识别'):task?.send({action:'stop'})
  $('[data-close]').onclick=()=>d.close()
  $('[data-next]').onclick=()=>{offset+=size;render()}
  $('[data-prev]').onclick=()=>{offset-=size;render()}
  $('[data-all]').onclick=()=>{for(let i=offset;i<Math.min(rows.length,offset+size);i++)if(mode==='inbox'?rows[i].to:!rows[i].near&&(!rows[i].drop.note||rows[i].pending))selected.add(i);render()}
  $('[data-none]').onclick=()=>{selected.clear();render()}
  list.onchange=e=>{const i=+e.target.dataset.id;if(e.target.checked)selected.add(i);else selected.delete(i);update()}
- list.onclick=e=>{if(e.target.tagName==='IMG')e.target.closest('article').classList.toggle('large43')}
+ list.onclick=e=>{
+  const btn=e.target.closest('[data-entry]')
+  if(btn){
+   const i=+btn.dataset.entry,r=rows[i],v=btn.dataset.pick==='0'?r.look.name:r.look.second
+   r.choice=r.choice===v?'':v
+   if(r.choice)selected.add(i);else selected.delete(i)
+   const y=list.scrollTop;render();list.scrollTop=y;return
+  }
+  if(e.target.tagName==='IMG')e.target.closest('article').classList.toggle('large43')}
  apply.onclick=()=>{
   const box=mode==='inbox',items=[...selected].map(i=>rows[i])
   if(!items.length)return
   if(box&&custom.value.trim()&&items.some(r=>!['图片','视频','综合套装'].includes(r.type))){status.textContent='指定作品仅适用于图片、视频和综合套装';return}
-  const msg=box?'确认移动 '+items.length+' 项到实际归档目录？'+(custom.value.trim()?'指定游戏作品「'+custom.value.trim()+'」':''):'确认将 '+items.length+' 个建议移除文件放入 Windows 回收站？共 '+fmt(items.reduce((s,x)=>s+x.drop.bytes,0))+'。'+(mode==='near'?'相似图片可能含独有细节。':'')+'不会合并标签、评分或收藏。'
+  if(box&&custom.value.trim()&&items.some(r=>r.choice)){status.textContent='请先清空统一作品名，或取消已选画面候选';return}
+  const msg=box?'确认移动 '+items.length+' 项到实际归档目录？其中 '+items.filter(r=>r.choice).length+' 项使用你选择的画面候选。'+(custom.value.trim()?'指定游戏作品「'+custom.value.trim()+'」':''):'确认将 '+items.length+' 个建议移除文件放入 Windows 回收站？共 '+fmt(items.reduce((s,x)=>s+x.drop.bytes,0))+'。'+(mode==='near'?'相似图片可能含独有细节。':'')+'不会合并标签、评分或收藏。'
   if(!confirmAction(msg))return
   if(!box)permit=new Set(items.map(x=>x.drop.src))
   run('apply')
  }
  d.oncancel=e=>{if(applying)e.preventDefault()}
- d.onclose=()=>{generation++;if(busy&&!applying)task?.send({action:'stop'});if(!auto.checked&&!busy){const old=task;task=null;old?.kill();rows=[];selected.clear()}}
+ d.onclose=()=>{generation++;if(vision)stopVision("已停止");if(busy&&!applying)task?.send({action:'stop'});if(!auto.checked&&!busy){const old=task;task=null;old?.kill();rows=[];selected.clear()}}
  ui.querySelector('#organize43').onclick=()=>{d.showModal();if(!busy)run('inbox')}
  const timer=setInterval(()=>{if(auto.checked&&!d.open&&!busy)run('auto')},60000)
- window.addEventListener('beforeunload',()=>{clearInterval(timer);task?.kill()})
+ window.addEventListener('beforeunload',()=>{clearInterval(timer);vision?.kill();task?.kill()})
  return d
 }

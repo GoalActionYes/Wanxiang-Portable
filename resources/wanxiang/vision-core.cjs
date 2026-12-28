@@ -69,7 +69,7 @@ let stats={preview:0,ok:0,failed:0,ms:0}
 async function encode(r){
  const start=Date.now()
  await init()
- let bytes=await load(r)
+ let bytes=Buffer.isBuffer(r)?r:await load(r)
  if(r.atlas&&r.external&&bytes.toString('ascii',4,8)==='ftyp'&&/^hei[cfx]|^mif1/.test(bytes.toString('ascii',8,12))){
   bytes=await require('./atlas-heif.cjs')(r.external,512)
  }
@@ -83,7 +83,9 @@ async function encode(r){
   for(let c=0;c<3;c++){const b=pixels[i*3+c];input[i+c*65536]=b/255;grid[off+c]+=b/1024}
  }
  const v=(await session.run({pixel_values:new ort.Tensor('float32',input,[1,3,256,256])})).image_embeds.data
- const packed=quantize(v),g=Buffer.from(grid.map(Math.round)),tags=r.atlas?require('./atlas-labels.cjs')(v,g,r.width||m.width,r.height||m.height):label(v,g,m.width,m.height)
+ const packed=quantize(v)
+ if(Buffer.isBuffer(r))return packed
+ const g=Buffer.from(grid.map(Math.round)),tags=r.atlas?require('./atlas-labels.cjs')(v,g,r.width||m.width,r.height||m.height):label(v,g,m.width,m.height)
  stats.ok++;stats.ms+=Date.now()-start
  return {k:r.k,t:tags.join('|'),v:packed,g,stamp:String(r.fid||0)}
 }

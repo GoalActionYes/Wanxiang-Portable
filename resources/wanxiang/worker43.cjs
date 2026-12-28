@@ -34,7 +34,7 @@ process.on('message',async m=>{
     if(stop)break
     const r=rows[i]
     try{
-     if(mode==='inbox')await org.move(r,auto?'':m.custom||'')
+     if(mode==='inbox')await org.move(r,auto?'':m.custom||m.choices?.[i]||'')
      else await org.trash(r,recycle)
      done++;finished.add(r.src||r.drop.src)
     }catch(e){failures++;reason=e.message}

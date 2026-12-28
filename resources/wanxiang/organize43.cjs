@@ -132,7 +132,7 @@ function create(c,report=()=>{},cancel=()=>false){
      if(to&&fs.existsSync(to)){to='';why='目标同名，保留原位'}
      if(to)guard(to)
      if(twin&&A.contains(box,twin.src)){to='';why='同批重复 · 等首份入库后刷新'}
-     out.push({src,to,key,bytes,type,why,twin,folder,n:rows.length,sub})
+     out.push({src,to,key,bytes,type,why,twin,folder,n:rows.length,sub,visualKey:!folder&&to&&type==='图片'&&sub==='未分类'?rows[0].stamp:null})
     }catch(e){check();out.push({src,type:'待核对',why:e.message,bytes:0})}
    }
   }
