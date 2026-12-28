@@ -1,0 +1,72 @@
+/* Two-image comparison, allocated only when opened. */
+#atTools #atCompare{color:#9fe2d2;background:#6cd9ba0f;border:1px solid #6cd9ba30;gap:5px}
+#atTools #atCompare:hover{background:#6cd9ba1b}
+#atDuo{position:fixed;inset:0;margin:0;padding:0 18px 10px;max-width:none;max-height:none;width:100vw;height:100vh;border:0;border-radius:0;background:#0f1016;color:#eeeef5;overflow:hidden;user-select:none;box-sizing:border-box}
+#atDuo[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px}
+#atDuo::backdrop{background:#0f1016}
+#atDuo button{padding:7px 11px;font-size:13px;color:#d1d2de;border:1px solid transparent;line-height:1.45;background:transparent;margin:0;letter-spacing:normal}
+#atDuo button:hover:not(:disabled){background:#ffffff12;color:white}
+#atDuo button:disabled{opacity:.38}
+#atDuo .duoHead,#atDuo .duoFoot,#atDuo .duoMeta,#atDuo .duoBar{display:flex;align-items:center;gap:10px;min-width:0}
+#atDuo .duoHead{padding:12px 146px 0 0;min-height:50px;app-region:drag;flex-wrap:wrap}
+#atDuo .duoHead b{font-size:17px;letter-spacing:1px}
+#duoCount{font-size:13px;color:#a7a7b5;margin-right:auto}
+#atDuo .duoModes,#atDuo .duoZoom{display:flex;align-items:center;gap:3px;background:#1b1d27;border:1px solid #ffffff10;border-radius:10px;padding:3px}
+#atDuo .duoModes button,#atDuo .duoZoom button{padding:4px 11px;border-radius:7px}
+#atDuo .duoModes button[aria-pressed=true]{color:#b0f4e3;background:#21423c;border-color:#66dbbb33}
+#atDuo .duoZoom button[data-do=fit]{min-width:62px}
+#duoStage,#duoBars{display:grid;min-height:0;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#duoStage{position:relative;isolation:isolate;touch-action:none;cursor:grab;border-radius:12px;overflow:hidden}
+#duoStage:active{cursor:grabbing}
+#duoStage .duoImage{position:relative;border-radius:12px;overflow:hidden;min-height:0;min-width:0;background:#181a22;--tone:#f2cb91}
+#duoStage .duoImage:nth-child(2){--tone:#b9a7ff}
+#duoStage img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:contain;max-width:none;max-height:none;pointer-events:none;transform-origin:center}
+#duoStage .duoImage.waiting img{opacity:.36}
+#duoStage .duoImage.waiting:before{content:"加载中…";position:absolute;top:35%;left:50%;transform:translateX(-50%);font-size:13px;color:#aaaebb}
+#duoStage .duoImage span{position:absolute;top:13px;left:13px;font:700 14px/30px Arial;color:#1b1920;text-align:center;width:30px;background:var(--tone);border-radius:8px;box-shadow:0 2px 8px #0003}
+#duoStage .duoImage:nth-child(2) span{left:auto;right:13px}
+#duoStage .duoImage.winner:after{content:'✓ 已选';position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:var(--tone);color:#121318;font-size:14px;font-weight:bold;border-radius:9px;padding:7px 20px}
+#duoStage button[data-retry]{background:#382e39;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1}
+#duoStage.wipe .duoImage{grid-column:1 / -1;grid-row:1;pointer-events:auto;border-radius:0}
+#duoStage.wipe .duoImage:nth-child(2){clip-path:inset(0 0 0 var(--cut))}
+#duoHandle{position:absolute;left:var(--cut);top:0;bottom:0;z-index:2;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;font:bold 22px Arial;color:#0d1420;width:34px;pointer-events:none}
+#duoHandle:before{position:absolute;content:'';background:#eeeef6;width:2px;height:100%;box-shadow:0 0 9px #0009;z-index:-2}
+#duoHandle:after{position:absolute;content:'';background:#eef1f6;box-shadow:0 1px 14px #0007;width:36px;height:36px;border-radius:50%;z-index:-1}
+#duoSlider{position:absolute;left:0;bottom:0;width:100%;height:1px;opacity:0;pointer-events:none}
+#duoStage.wipe:has(#duoSlider:focus-visible) #duoHandle:after{outline:3px solid var(--gold)}
+#atDuo .duoBar{padding:9px 12px;border-radius:12px;background:#1a1c25;border:1px solid #ffffff12;--tone:#f2cb91}
+#atDuo .duoBar:nth-child(2){--tone:#c4b2ff}
+#atDuo .duoBar.winner{border-color:var(--tone)}
+#atDuo .duoText{flex:1;min-width:55px}
+#atDuo .duoText b,#atDuo .duoText small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;letter-spacing:0}
+#atDuo .duoText small{color:#a5a9bc;font-size:12px;margin:2px 0 0}
+#atDuo .duoStars{display:flex;align-items:center;gap:0}
+#atDuo .duoStars button{font:19px/1.3 "Segoe UI Symbol",sans-serif;color:#606372;border-radius:4px;padding:1px;border:none}
+#atDuo .duoStars button.lit,#atDuo .duoStars button:hover,#atDuo .duoStars button:has(~button:hover){color:var(--gold)}
+#atDuo .duoStars button:hover~button{color:#606372}
+#atDuo .duoMeta button[data-heart]{padding:6px}
+#atDuo .duoMeta button[aria-pressed=true] svg{fill:#f98a96;color:#f98a96}
+#atDuo .duoMeta .duoPick{color:var(--tone);border-color:color-mix(in srgb,var(--tone),transparent 75%);background:color-mix(in srgb,var(--tone),transparent 92%)}
+#atDuo .duoMeta .duoPick:hover:not(:disabled){background:var(--tone);color:#15151b}
+#atDuo .duoFoot{justify-content:space-between;min-height:34px;font-size:12px;color:#a2a6b5}
+#atDuo .duoFoot b{color:#accfbf;font-weight:400}
+#atDuo .duoFoot button{background:#252735}
+@media(max-width:1170px){#atDuo .duoBar{flex-direction:column;align-items:stretch;gap:4px}#atDuo .duoMeta{justify-content:space-between}#atDuo .duoText{display:flex;align-items:center;gap:6px}#atDuo .duoText small{margin-left:auto;flex-shrink:0}}
+@media(max-width:940px){#atDuo .duoHead{gap:4px}#atDuo .duoFoot span{display:none}#atDuo .duoModes button,#atDuo .duoZoom button{padding-inline:7px}#atDuo{padding-inline:8px}}
+
+#atlas #atView.quick #atPairHere,#atDuo [hidden]{display:none!important}
+#atDuo button{app-region:no-drag;-webkit-app-region:no-drag}
+#atRole #atCompareRole{color:#9fe2d2;background:#6cd9ba12;border-color:#6cd9ba45}
+#atDuo [data-do=view]{background:#a9e7d5;color:#17251f}
+#atDuo [data-do=view]:hover{background:#d0f7ea;color:#17251f}
+@media(max-width:1070px){#atDuo .duoFoot span{display:none}}
+@media(max-width:860px){#atDuo .duoHead{padding-right:0;padding-top:32px}}
+
+#atCorrectDialog{margin:auto;width:min(550px,85vw);padding:22px;background:#191b23;color:#f2f2fc;border:1px solid #ffffff25;border-radius:18px;box-shadow:0 20px 90px #0009}
+#atCorrectDialog::backdrop{background:#07080bb8}
+#atCorrectDialog>div{display:flex;align-items:center;justify-content:space-between;font-size:18px}
+#atCorrectDialog input{box-sizing:border-box;width:100%;padding:11px 13px;margin:14px 0;background:#101118;color:white;border:1px solid #ffffff20;border-radius:9px}
+#atCorrectDialog section{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-height:43vh;overflow:auto}
+#atCorrectDialog section button{display:block;background:#262832;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:10px 4px;color:#e1e3ef}
+#atCorrectDialog section button:hover,#atRole #atCorrect{color:#a0e8d8;background:#26403a}
+#atCorrectDialog small{display:block;margin-top:14px;color:#abaaC0}
