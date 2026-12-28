@@ -31,7 +31,7 @@ function reference(c,exclude=new Set()){
    const key=Buffer.from(v).toString('base64')
    if(seen.has(key))continue
    seen.add(key)
-   refs.push({name:p.basename(sub),v:decode(v)})
+   refs.push({name:p.basename(sub),v:decode(v),k})
   }
  }finally{db.close()}
  return refs
@@ -76,7 +76,7 @@ function model(refs){
    }
   }
  }
- return b=>{
+ return (b,details=false)=>{
   const q=decode(b),centered=unit(q.map((x,i)=>x-mean[i])),scores=[]
   for(const {name,rows,center,weights} of centers){
    const best=[]
@@ -98,7 +98,7 @@ function model(refs){
   const other=Math.max(...scores.slice(1).map(x=>x.similarity))
   const high=a.similarity>=.78&&gap>=.055&&a.similarity-other>=.045&&a.support>=.69
   const suggest=a.similarity>=.65&&gap>=.018
-  return {name:a.name,high,suggest,second:b2.name,gap,similarity:a.similarity,support:a.support}
+  return {...(details?{scores}:{}),name:a.name,high,suggest,second:b2.name,gap,similarity:a.similarity,support:a.support}
  }
 }
 module.exports={reference,model,decode,dot}

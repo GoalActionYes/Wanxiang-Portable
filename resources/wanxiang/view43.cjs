@@ -21,13 +21,14 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  #wx43 [data-trial44]{font-size:14px;line-height:1.6;color:#b9dfd1;user-select:text}
  </style>
  <header><h2>整理中心</h2><button data-setup>创建 / 打开收件箱</button><label><input type="checkbox" data-auto> 自动归档新投放</label><button data-close>关闭</button></header>
- <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><button data-stop hidden>停止检测</button><output></output></div>
+ <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><label title="跳过较慢的 CCIP 分析，仍参考图库角色标签和本地纠正记录"><input type="checkbox" data-lite45> 轻量识别</label><button data-undo45>撤销上次学习</button><button data-stop hidden>停止检测</button><output></output></div>
  <div data-trial44></div><small data-help></small>
  <section></section>
  <footer><button data-prev>上一页</button><span></span><button data-next>下一页</button><button data-all>选本页建议项</button><button data-none>清空</button><div class="stretch43"></div><input type="text" maxlength="80" placeholder="可指定游戏作品名"><button class="hot43" data-do></button></footer>`
  ui.append(d)
  const $=s=>d.querySelector(s),list=$('section'),status=$('output'),custom=$('[type=text]'),auto=$('[data-auto]'),apply=$('[data-do]')
  const pref=p.join(c.data,'自动整理43.json'),selected=new Set(),size=20
+ const memory=require('./memory45.cjs')
  let vision
  const trial=$('[data-trial44]')
  let task,mode='inbox',rows=[],offset=0,busy=false,applying=false,permit=new Set(),generation=0
@@ -50,6 +51,34 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   update()
  }
  const card=(r,title,cls='')=>'<div class="pair43">'+(/\.(png|jpe?g|webp|bmp|gif|avif|mp4|webm|mov|mkv)$/i.test(r.src)&&!r.folder?'<img alt="预览" data-src="'+esc(r.src)+'">':'')+'<div><b class="'+cls+'">'+esc(title)+'</b><br>'+esc(r.src)+'<small>'+fmt(r.bytes)+'　'+esc(r.size||'')+'　'+esc(r.note||'')+'</small></div></div>'
+ function note45(x){
+  return (x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.role?'可能是 '+x.role+' · ':'')
+ }
+ function correction(x,i){
+  return '<details><summary style="cursor:pointer;color:#eac181">纠正并学习</summary><input type="text" data-work45 maxlength="80" placeholder="正确作品名" value="'+esc(x.name)+'"><input type="text" data-role45 maxlength="60" placeholder="角色名（可选）" value="'+esc(x.exact&&x.role||'')+'"><button data-save45="'+i+'">记住</button><small>只保存本地识别特征，不移动图片</small></details>'
+ }
+ function remember(btn,x){
+  const slot=btn.closest('details'),work=slot.querySelector('[data-work45]').value.trim(),role=slot.querySelector('[data-role45]').value.trim()
+  try{
+   const added=memory.remember(c,x,work,role)
+   x.second=x.name===work?x.second:x.name
+   Object.assign(x,{name:work,role,learned:true,exact:true,high:true})
+   status.textContent=(added?'已学习 · ':'已记住 · ')+work+(role?' / '+role:'')
+   slot.open=false
+   return true
+  }catch(e){status.textContent=e.message;return false}
+ }
+ $('[data-undo45]').onclick=()=>{
+  try{
+   const name=memory.undo(c)
+   if(name){
+    trial.textContent=''
+    for(let i=0;i<rows.length;i++)if(rows[i].look){rows[i].look=null;rows[i].choice='';selected.delete(i)}
+    render()
+   }
+   status.textContent=name?'已撤销「'+name+'」的上次学习，请重新识别。已归档文件不变':'没有可撤销的学习记录'
+  }catch{status.textContent='无法撤销，请检查本机数据目录'}
+ }
  function render(){
   generation++
   const ticket=generation,box=mode==='inbox'
@@ -58,13 +87,13 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   $('[data-look44]').disabled=!rows.slice(offset,offset+size).some(r=>r.visualKey)
   $('[data-all]').hidden=mode==='near'
   for(const x of d.querySelectorAll('[data-job]'))x.classList.toggle('active43',x.dataset.job===mode)
-  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。看图识别仅分析本页未分类散图，点候选可修改归档建议，再次点击可取消。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
+  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。看图识别仅分析本页未分类散图，点候选可修改归档建议，再次点击可取消。确认归档时学习你指定的作品，也可单独纠正学习。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
   offset=Math.min(offset,Math.max(0,Math.ceil(rows.length/size)-1)*size)
   $('footer span').textContent=rows.length?(offset+1)+'–'+Math.min(offset+size,rows.length)+' / '+rows.length:'0 项'
   $('[data-prev]').disabled=!offset;$('[data-next]').disabled=offset+size>=rows.length
   const choices=(r,i)=>{
    if(!r.look)return r.failed?'<small>无法识别 · 保留未分类</small>':''
-   return '<small>'+(r.look.high?'画面较匹配 · 请核对':r.look.suggest?'画面候选 · 请核对':'低把握 · 建议保留未分类')+'</small>'+[r.look.name,r.look.second].map((x,j)=>'<button class="pick44 '+(x===r.choice?'on44':'')+'" data-entry="'+i+'" data-pick="'+j+'">'+esc(x)+'</button>').join('')
+   return '<small>'+esc(note45(r.look))+(r.look.high?'画面较匹配 · 请核对':r.look.suggest?'画面候选 · 请核对':'低把握 · 建议保留未分类')+'</small>'+[r.look.name,r.look.second].map((x,j)=>'<button class="pick44 '+(x===r.choice?'on44':'')+'" data-entry="'+i+'" data-pick="'+j+'">'+esc(x)+'</button>').join('')+correction(r.look,i)
   }
   list.innerHTML=rows.slice(offset,offset+size).map((r,j)=>{
    const i=offset+j
@@ -91,6 +120,8 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   if(m.error){status.textContent=m.error;selected.clear();render();return}
   mode=m.mode;rows=m.rows;offset=0;selected.clear();custom.value=''
   status.textContent=(m.done?'完成 '+m.done+' 项 · ':'')+'当前 '+rows.length+' 项'+(m.skipped?' · 跳过 '+m.skipped:'')+(m.failures?' · '+m.failures+' 项失败 '+m.reason:'')
+  if(m.learned)status.textContent+=' · 已学习 '+m.learned+' 项'
+  if(m.missed)status.textContent+=' · '+m.missed+' 项未能保存学习记录'
   if(d.open)render();else if(!auto.checked){const old=task;task=null;old?.kill();rows=[];selected.clear()}
  }
  function run(action){
@@ -103,7 +134,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   }
   applying=action==='apply'||action==='auto'
   lock(true);status.textContent=applying?'正在处理…':'正在只读检测…'
-  task.send({action,ids:[...selected],choices:Object.fromEntries([...selected].map(i=>[i,rows[i]?.choice])),custom:custom.value.trim()})
+  task.send({action,ids:[...selected],teach:action==='apply'&&mode==='inbox'?Object.fromEntries([...selected].filter(i=>rows[i].look).map(i=>[i,rows[i].look])):{},choices:Object.fromEntries([...selected].map(i=>[i,rows[i]?.choice])),custom:custom.value.trim()})
  }
  for(const x of d.querySelectorAll('[data-job]'))x.onclick=()=>run(x.dataset.job)
  $('[data-setup]').onclick=()=>run('setup')
@@ -126,14 +157,24 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    status.textContent='看图识别 '+m.count+' / '+entries.length
    const x=m.result
    if(x){n++;if(x.high)strong++}
-   if(one)trial.textContent=x?('单图试识别　'+(x.high?'较匹配':x.suggest?'待核对':'低把握')+'　首选 '+x.name+'　备选 '+x.second+'　·　未更改文件'):'图片不可读、受保护或超过 48 MB'
+   if(one){
+    const show=()=>{
+     trial.textContent=x?('单图试识别　'+note45(x)+(x.high?'较匹配':x.suggest?'待核对':'低把握')+'　首选 '+x.name+'　备选 '+x.second+'　·　未更改文件'):'图片不可读、受保护或超过 48 MB'
+     if(x){
+      trial.insertAdjacentHTML('beforeend',correction(x,-1))
+      const btn=trial.querySelector('[data-save45]')
+      btn.onclick=()=>{if(!busy&&remember(btn,x))show()}
+     }
+    }
+    show()
+   }
    else {
     const r=rows[m.index]
     r.look=x;r.failed=!x
     if(r.choice&&(!x||![x.name,x.second].includes(r.choice))){r.choice='';selected.delete(m.index)}
    }
   })
-  job.send(entries)
+  job.send({entries,lite:$('[data-lite45]').checked})
  }
  $('[data-look44]').onclick=()=>identify(rows.slice(offset,offset+size).flatMap((r,j)=>r.visualKey?[{src:r.src,index:j+offset,key:r.visualKey}]:[]))
  $('[data-one44]').onclick=async()=>{
@@ -148,6 +189,15 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  $('[data-none]').onclick=()=>{selected.clear();render()}
  list.onchange=e=>{const i=+e.target.dataset.id;if(e.target.checked)selected.add(i);else selected.delete(i);update()}
  list.onclick=e=>{
+  const save=e.target.closest('[data-save45]')
+  if(save){
+   const i=+save.dataset.save45,r=rows[i]
+   if(!busy&&remember(save,r.look)){
+    r.choice='';selected.delete(i)
+    const y=list.scrollTop;render();list.scrollTop=y
+   }
+   return
+  }
   const btn=e.target.closest('[data-entry]')
   if(btn){
    const i=+btn.dataset.entry,r=rows[i],v=btn.dataset.pick==='0'?r.look.name:r.look.second
@@ -161,7 +211,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   if(!items.length)return
   if(box&&custom.value.trim()&&items.some(r=>!['图片','视频','综合套装'].includes(r.type))){status.textContent='指定作品仅适用于图片、视频和综合套装';return}
   if(box&&custom.value.trim()&&items.some(r=>r.choice)){status.textContent='请先清空统一作品名，或取消已选画面候选';return}
-  const msg=box?'确认移动 '+items.length+' 项到实际归档目录？其中 '+items.filter(r=>r.choice).length+' 项使用你选择的画面候选。'+(custom.value.trim()?'指定游戏作品「'+custom.value.trim()+'」':''):'确认将 '+items.length+' 个建议移除文件放入 Windows 回收站？共 '+fmt(items.reduce((s,x)=>s+x.drop.bytes,0))+'。'+(mode==='near'?'相似图片可能含独有细节。':'')+'不会合并标签、评分或收藏。'
+  const msg=box?'确认移动 '+items.length+' 项到实际归档目录？其中 '+items.filter(r=>r.choice).length+' 项使用你选择的画面候选。已识别图片将记住你明确指定的作品。'+(custom.value.trim()?'指定游戏作品「'+custom.value.trim()+'」':''):'确认将 '+items.length+' 个建议移除文件放入 Windows 回收站？共 '+fmt(items.reduce((s,x)=>s+x.drop.bytes,0))+'。'+(mode==='near'?'相似图片可能含独有细节。':'')+'不会合并标签、评分或收藏。'
   if(!confirmAction(msg))return
   if(!box)permit=new Set(items.map(x=>x.drop.src))
   run('apply')

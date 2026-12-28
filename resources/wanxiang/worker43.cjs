@@ -15,7 +15,7 @@ process.on('message',async m=>{
  if(m.action==='stop'){stop=true;return}
  if(busy)return
  busy=true;stop=false
- let done=0,failures=0,reason=''
+ let learned=0,missed=0,done=0,failures=0,reason=''
  try{
   org??=require('./organize43.cjs').create(c,send,()=>stop)
   if(m.action==='setup'){send({path:org.setup()});return}
@@ -36,6 +36,9 @@ process.on('message',async m=>{
     try{
      if(mode==='inbox')await org.move(r,auto?'':m.custom||m.choices?.[i]||'')
      else await org.trash(r,recycle)
+     if(!auto&&mode==='inbox'&&m.teach?.[i]&&r.visualKey&&(m.custom||m.choices?.[i])){
+      try{if(require('./memory45.cjs').remember(c,m.teach[i],m.custom||m.choices[i]))learned++}catch{missed++}
+     }
      done++;finished.add(r.src||r.drop.src)
     }catch(e){failures++;reason=e.message}
    }
@@ -44,6 +47,6 @@ process.on('message',async m=>{
    const result=m.action==='inbox'?await org.inbox():await org.scan(m.action==='near')
    rows=result;mode=m.action
   }
-  send({rows,mode,done,failures,reason,skipped:org.skipped,auto:m.action==='auto'})
+  send({rows,mode,learned,missed,done,failures,reason,skipped:org.skipped,auto:m.action==='auto'})
  }catch(e){send({error:e.message,done})}finally{busy=false}
 })

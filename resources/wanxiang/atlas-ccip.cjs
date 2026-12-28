@@ -150,4 +150,4 @@ async function batch(lib,db,allowed,limit=72){
   return 11
  }finally{await worker.close()}
 }
-module.exports={available,batch}
+module.exports={available,batch,encoder}
