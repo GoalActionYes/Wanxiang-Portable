@@ -52,8 +52,9 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   update()
  }
  const card=(r,title,cls='')=>'<div class="pair43">'+(/\.(png|jpe?g|webp|bmp|gif|avif|mp4|webm|mov|mkv)$/i.test(r.src)&&!r.folder?'<img alt="预览" data-src="'+esc(r.src)+'">':'')+'<div><b class="'+cls+'">'+esc(title)+'</b><br>'+esc(r.src)+'<small>'+fmt(r.bytes)+'　'+esc(r.size||'')+'　'+esc(r.note||'')+'</small></div></div>'
+ const corroborated=x=>x.exact||x.high&&x.agreement&&x.references>=2
  function note45(x){
-  return (x.uncertain?'游戏和动漫都有可能 · 首选 ':'')+(x.kind||'游戏')+' · '+(x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.reason?'依据'+x.reason+' · ':'')+(x.role?'可能是 '+x.role+' · ':'')+(x.references>=2&&!x.exact?'同作品 '+x.references+' 张角色参考相近 · ':'')+(x.limited&&!x.exact?'参考较少，请核对 · ':'')+(x.closeWork&&!x.exact?'作品难区分 · ':'')
+  return (x.uncertain?'游戏和动漫都有可能 · 首选 ':'')+(x.kind||'游戏')+' · '+(x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.reason?'依据'+x.reason+' · ':'')+(x.high&&!corroborated(x)?'仅画面相近 · ':'')+(x.split&&!x.reason&&!x.learned?'人物和整体画面判断不一致 · ':'')+(x.role?'可能是 '+x.role+' · ':'')+(x.references>=2&&!x.exact?'同作品 '+x.references+' 张角色参考相近 · ':'')+(x.limited&&!x.exact?'参考较少，请核对 · ':'')+(x.closeWork&&!x.exact?'作品难区分 · ':'')
  }
  function correction(x,i){
   return '<details><summary style="cursor:pointer;color:#eac181">纠正并学习</summary><select aria-label="正确分类" data-kind46><option>游戏</option><option '+(x.kind==='动漫'?'selected':'')+'>动漫</option></select><input type="text" data-work45 maxlength="80" placeholder="正确作品名" value="'+esc(x.name)+'"><input type="text" data-role45 maxlength="60" placeholder="角色名（可选）" value="'+esc(x.exact&&x.role||'')+'"><button data-save45="'+i+'">记住</button><small>只保存本地识别特征，不移动图片</small></details>'
@@ -65,7 +66,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    const added=memory.remember(c,x,work,role,kind)
    if(x.name!==work)x.secondKind=x.kind
    x.second=x.name===work?x.second:x.name
-   Object.assign(x,{name:work,kind,role,third:'',uncertain:false,learned:true,exact:true,high:true})
+   Object.assign(x,{name:work,kind,role,third:'',reason:'',split:false,uncertain:false,learned:true,exact:true,high:true})
    status.textContent=(added?'已学习 · ':'已记住 · ')+work+(role?' / '+role:'')
    slot.open=false
    return true
@@ -103,7 +104,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   $('[data-prev]').disabled=!offset;$('[data-next]').disabled=offset+size>=rows.length
   const choices=(r,i)=>{
    if(!r.look)return r.failed?'<small>无法识别 · 保留未分类</small>':''
-   return '<small>'+esc(note45(r.look))+(r.look.high?'画面较匹配 · 请核对':r.look.suggest?'画面候选 · 请核对':'低把握 · 建议保留未分类')+'</small>'+options47(r.look).map(([x,kind],j)=>'<button class="pick44 '+(x===r.choice&&kind===r.choiceKind?'on44':'')+'" data-entry="'+i+'" data-pick="'+j+'">'+esc(kind||'游戏')+' · '+esc(x)+'</button>').join('')+correction(r.look,i)
+   return '<small>'+esc(note45(r.look))+(corroborated(r.look)?'画面较匹配 · 请核对':r.look.suggest?'画面候选 · 请核对':'低把握 · 建议保留未分类')+'</small>'+options47(r.look).map(([x,kind],j)=>'<button class="pick44 '+(x===r.choice&&kind===r.choiceKind?'on44':'')+'" data-entry="'+i+'" data-pick="'+j+'">'+esc(kind||'游戏')+' · '+esc(x)+'</button>').join('')+correction(r.look,i)
   }
   list.innerHTML=rows.slice(offset,offset+size).map((r,j)=>{
    const i=offset+j
@@ -170,10 +171,10 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    if(m.error||m.finished){stopVision(m.error||('已识别 '+n+' / '+entries.length+(m.hits?' · 复用 '+m.hits+' 张':'')+' · 较匹配 '+strong+' · 仅供核对'));return}
    status.textContent='看图识别 '+m.count+' / '+entries.length
    const x=m.result
-   if(x){n++;if(x.high)strong++}
+   if(x){n++;if(corroborated(x))strong++}
    if(one){
     const show=()=>{
-     trial.textContent=x?('单图试识别　'+note45(x)+(x.high?'较匹配':x.suggest?'待核对':'低把握')+'　首选 '+x.name+'　备选 '+(x.secondKind||'游戏')+' · '+x.second+(x.third?'　另一候选 '+x.thirdKind+' · '+x.third:'')+'　·　未更改文件'):'图片不可读、受保护或超过 48 MB'
+     trial.textContent=x?('单图试识别　'+note45(x)+(corroborated(x)?'较匹配':x.suggest?'待核对':'低把握')+'　首选 '+x.name+'　备选 '+(x.secondKind||'游戏')+' · '+x.second+(x.third?'　另一候选 '+x.thirdKind+' · '+x.third:'')+'　·　未更改文件'):'图片不可读、受保护或超过 48 MB'
      if(x){
       trial.insertAdjacentHTML('beforeend',correction(x,-1))
       const btn=trial.querySelector('[data-save45]')

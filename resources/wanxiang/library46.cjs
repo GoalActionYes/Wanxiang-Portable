@@ -29,7 +29,7 @@ function install(c,rows,target=file(c)){
  }finally{db.close()}
 }
 // Never use the query path to select a work. Keys only exclude the query and stale references.
-function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite'),automatic=p.join(c.data,'自动参考410.sqlite'),expanded=p.join(c.data,'作品参考411.sqlite')){
+function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite'),automatic=p.join(c.data,'自动参考410.sqlite'),expanded=p.join(c.data,'作品参考411.sqlite'),diverse=p.join(c.data,'角色补充413.sqlite')){
  const shield=A.rules(c),extra=[],anime=[],characters=[],seen=new Set(),samples=new Map()
  const banned=new Set([...skip].map(k=>k.toLowerCase()))
  const safe=k=>!banned.has(k.toLowerCase())&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
@@ -46,7 +46,7 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
    for(const x of db.prepare('select * from sample limit 2000').iterate())if(!samples.has(x.k))samples.set(x.k,{...x,roleOnly:true,supplement:path===supplement})
    db.close();db=null
   }
-  for(const bank of [automatic,expanded]){
+  for(const bank of [automatic,expanded,diverse]){
    if(!bank||!fs.existsSync(bank)||fs.existsSync(p.join(c.data,'暂停自动参考')))continue
    try{
     const feedback=require('./memory45.cjs').list(c)

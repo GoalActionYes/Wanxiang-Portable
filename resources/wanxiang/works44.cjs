@@ -101,12 +101,13 @@ function model(refs,cache){
    fs.renameSync(temp,cache)
   }catch{}
  }
- return (b,details=false)=>{
+ return (b,details=false,memo)=>{
   const q=decode(b),centered=unit(q.map((x,i)=>x-mean[i])),scores=[]
   for(const {name,rows,center,weights} of centers){
    const best=[]
    for(const v of rows){
-    const s=dot(q,v)
+    let s=memo?.get(v)
+    if(s===undefined){s=dot(q,v);memo?.set(v,s)}
     const cap=details==='route'?32:5
     if(best.length===cap&&s<=best[cap-1])continue
     let i=0

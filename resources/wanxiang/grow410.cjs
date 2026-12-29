@@ -23,8 +23,8 @@ async function plan(c,lib,db,feedback,limit,permit){
   if(!groups.has(key))groups.set(key,{work,anime,count:0,auto:0,miss:0,refs:[],views:[],pool:[]})
   return groups.get(key)
  }
- for(const n of [46,48,49,411]){
-  const f=p.join(c.data,'作品参考'+n+'.sqlite')
+ for(const n of [46,48,49,411,413]){
+  const f=p.join(c.data,n===413?'角色补充413.sqlite':'作品参考'+n+'.sqlite')
   if(!fs.existsSync(f))continue
   const old=new DatabaseSync(f,{readOnly:true})
   try{for(const x of old.prepare('select * from sample limit 2000').iterate()){

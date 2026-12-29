@@ -98,13 +98,13 @@ function build(refs,e,feedback=[]){
   const a=all[0]
   return a&&{...a,gap:a.score-(all[1]?.score??0)}
  }
- return (bytes,zInput,id,details=false)=>{
-  const base=rank(bytes,true),v=W.decode(bytes),z=zInput&&normalize(zInput)
+ return (bytes,zInput,id,details=false,memo)=>{
+  const base=rank(bytes,true,memo),v=W.decode(bytes),z=zInput&&normalize(zInput)
   const scores=new Map(base.scores.map(r=>[r.name,r.score]))
   const boost=(w,b)=>scores.set(w,(scores.get(w)??base.scores[0].score-.2)+b)
   const direct=personal.find(x=>x.id===id)
   const workEvidence=compareWorks(z)
-  const cc=match(z,'zs',cos),visual=match(v,'vs',W.dot)
+  const cc=match(z,'zs',cos),visual=match(v,'vs',memo?((q,t)=>memo.get(t)??W.dot(q,t)):W.dot)
   let clue
   if(visual&&visual.best>=.725&&visual.gap>=.017){
    boost(visual.work,Math.min(.14,visual.gap*.92))
@@ -151,11 +151,11 @@ function build(refs,e,feedback=[]){
    }
   }
   if(direct){scores.set(direct.work,10);clue=direct;learned=true}
-  const [[name,top],[second,next]]=[...scores].sort((a,b)=>b[1]-a[1])
+  const [[name,top],[second,next],third]=[...scores].sort((a,b)=>b[1]-a[1])
   if(gate&&direct)gate.set(direct.work,10)
   const prior=gate?[...gate.values()].sort((a,b)=>b-a):null
   const role=clue?.work===name?clue.role:''
-  return {...(details?{visual:base.scores,top,agreement:base.name===name&&base.similarity>=.70&&workEvidence.get(name)?.best>=.80&&top-next>.10,routeGap:prior?prior[0]-prior[1]:undefined,minority:!direct&&support.get(base.name)<48&&base.name!==name&&base.name!==second?base.name:'',identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,limited:(support.get(name)||0)<32,references:workEvidence.get(name)?.n||0,closeWork:!direct&&top-next<.06,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
+  return {...(details?{visual:base.scores,alternative:third&&top-third[1]<.35?third[0]:'',signal:workEvidence.get(name)?.best||0,top,agreement:base.name===name&&base.similarity>=.70&&workEvidence.get(name)?.best>=.80&&top-next>.10,routeGap:prior?prior[0]-prior[1]:undefined,minority:!direct&&support.get(base.name)<48&&base.name!==name&&base.name!==second?base.name:'',identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,limited:(support.get(name)||0)<32,references:workEvidence.get(name)?.n||0,closeWork:!direct&&top-next<.06,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
  }
 }
 module.exports={build,evidence,cos,unpack}

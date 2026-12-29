@@ -27,14 +27,14 @@ function build(parts,personal){
   const z=require('./fusion45.cjs').unpack(Buffer.from(x.z,'base64'))
   return {z,anime:x.kind==='动漫'}
  })
- return (bytes,z,a,g)=>{
+ return (bytes,z,a,g,memo)=>{
   if(!z||vg.length<8||va.length<8){
    // Keep the lightweight classifier when character comparisons are unavailable.
-   const side=gate(bytes)
+   const side=gate(bytes,false,memo)
    const support=x=>Math.max(0,x.identity-.63)*1.38+(x.learned ? .09 : 0)+(x.role ? .035 : 0)+Math.min(x.gap,.24)*.29
    return ((side.name==='动漫'?side.gap:-side.gap)-.03+support(a)-support(g)+.5*(a.sim-g.sim))*17
   }
-  const side=gate(bytes,'route')
+  const side=gate(bytes,'route',memo)
   const na=side.scores.find(x=>x.name==='动漫').neighbors
   const ng=side.scores.find(x=>x.name==='游戏').neighbors
   const signed=side.name==='动漫'?side.gap:-side.gap

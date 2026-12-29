@@ -28,19 +28,28 @@ function build(parts,personal=[],scope='auto'){
  const compare=game&&show&&require('./route47.cjs').build(parts,personal)
  const scenes=require('./scene412.cjs')
  const predict=(bytes,z,id,light=false)=>{
-  const a=show?.(bytes,z,id,true),g=game?.(bytes,z,id,true)
-  let lead=compare?compare(bytes,z,a,g):0
+  // The two work classifiers and the category gate share these references.
+  const memo=compare?new Map():null
+  const a=show?.(bytes,z,id,true,memo),g=game?.(bytes,z,id,true,memo)
+  let lead=compare?compare(bytes,z,a,g,memo):0
   // Only resolve close calls when the visual and character matches concur.
   if(compare&&z&&!a.learned&&!g.learned&&Math.abs(lead)<1.45&&a.agreement!==g.agreement)
    lead+=a.agreement ? .85 : -.85
+  // An unambiguous character match may resolve a close cross-category tie.
+  if(compare&&z&&!a.learned&&!g.learned&&Math.abs(lead)<2){
+   const evidence=r=>r.signal>=.83&&r.references>=2&&r.gap>.08
+   if(evidence(a)!==evidence(g))lead+=evidence(a)?1:-1
+  }
   const anim=!!a&&(!g||a.exact||!g.exact&&lead>0)
   const first=anim?a:g,other=anim?g:a
   const kind=anim?'动漫':'游戏',alternate=anim?'游戏':'动漫'
   const uncertain=!!other&&!first.exact&&Math.abs(lead)<1.45
   const cross=uncertain&&other.gap>.04&&!first.role
   const match=light?null:scenes.scene(bytes,a,g,parts.sceneWeights)
-  const {visual,...base}=first
-  const result={...base,kind,uncertain,third:uncertain?(cross?first.second:other.name):(first.minority||''),thirdKind:cross||!uncertain?kind:alternate,second:cross?other.name:first.second,secondKind:cross?alternate:kind,
+  const {visual,signal,alternative,...base}=first
+  const split=!!(!first.learned&&!first.high&&signal>.70&&visual[0].name!==first.name)
+  const backup=split&&visual[0].name!==first.second?visual[0].name:alternative
+  const result={...base,split,kind,uncertain,third:uncertain?(cross?first.second:other.name):(first.minority||(!first.high&&!first.exact?backup:'')),thirdKind:cross||!uncertain?kind:alternate,second:cross?other.name:first.second,secondKind:cross?alternate:kind,
    high:first.exact||first.high&&(!other||Math.abs(lead)>1.6)}
   return scenes.combine(result,match)
  }
