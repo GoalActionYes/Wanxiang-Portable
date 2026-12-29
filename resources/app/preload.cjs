@@ -23,6 +23,6 @@ window.addEventListener('DOMContentLoaded',()=>{
  const collator=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'})
  try{
   require('../wanxiang/shelf.cjs')({fs,p,electronRemote,fullScreen:()=>call('full'),dom:{orderBy:(a,b)=>collator.compare(a,b)}})
-  document.title=profile.name+' · 万象藏馆 4.10.0'
+  document.title=profile.name+' · 万象藏馆 4.11.0'
  }catch(e){document.getElementById('error').textContent='启动失败，请检查解压目录或在「藏馆」菜单切换资料库。 '+e.message;console.error(e)}
 })

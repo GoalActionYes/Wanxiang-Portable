@@ -20,20 +20,20 @@ async function plan(c,lib,db,feedback,limit,permit){
  const shield=A.rules(c),used=new Set(),groups=new Map(),active=new Set()
  const group=(work,anime)=>{
   const key=anime+'/'+work
-  if(!groups.has(key))groups.set(key,{work,anime,count:0,auto:0,miss:0,refs:[],pool:[]})
+  if(!groups.has(key))groups.set(key,{work,anime,count:0,auto:0,miss:0,refs:[],views:[],pool:[]})
   return groups.get(key)
  }
- for(const n of [46,48,49]){
+ for(const n of [46,48,49,411]){
   const f=p.join(c.data,'作品参考'+n+'.sqlite')
   if(!fs.existsSync(f))continue
   const old=new DatabaseSync(f,{readOnly:true})
   try{for(const x of old.prepare('select * from sample limit 2000').iterate()){
    used.add(x.k)
-   const g=group(x.work,x.anime);g.count++;g.refs.push(F.unpack(x.z))
+   const g=group(x.work,x.anime);g.count++;g.refs.push(F.unpack(x.z));g.views.push(W.decode(x.v))
   }}finally{old.close()}
  }
  for(const x of feedback)if(x.guess&&x.work!==x.guess)group(x.work,+(x.kind==='动漫')).miss++
- const prior=new Map(db.prepare('select k,stamp,z from sample').all().map(r=>[r.k,r]))
+ const prior=new Map(db.prepare('select k,stamp,z,v from sample').all().map(r=>[r.k,r]))
  const bad=new Set(db.prepare('select k from retry where until>?').all(Date.now()).map(r=>r.k))
  const q=lib.prepare("select p.rel,p.at from pic p join ai.features f on f.k=p.rel and f.stamp=cast(p.at as text) where (p.rel like '游戏\\%' or p.rel like '动漫\\%' or p.rel like '01 图库\\%') and length(f.v)=512 order by p.at desc")
  let count=0
@@ -45,7 +45,7 @@ async function plan(c,lib,db,feedback,limit,permit){
   if(used.has(k))continue
   const g=group(t.work,t.anime),r=prior.get(k)
   if(r&&r.stamp===String(x.at)){
-   active.add(k);g.auto++;g.refs.push(F.unpack(r.z))
+   active.add(k);g.auto++;g.refs.push(F.unpack(r.z));g.views.push(W.decode(r.v))
   }else if(!bad.has(k)&&g.pool.length<48)g.pool.push({...x,k})
  }
  const remove=db.prepare('delete from sample where k=?')
@@ -76,16 +76,13 @@ async function run(c,lib,permit,cc,limit=4,destination=path(c)){
   const save=db.prepare("insert or ignore into sample values(?,?,?,'',?,?,?,?)")
   for(const g of jobs){
    if(!enabled(c)||!await permit())return 23
-   const x=g.pool[0],v=find.get(x.rel,String(x.at))?.v
-   if(!v)continue
-   const u=W.decode(v)
-   const supported=g.pool.slice(1).some(y=>{
-    const b=find.get(y.rel,String(y.at))?.v
-    if(!b)return false
-    const score=W.dot(u,W.decode(b))
-    return score>=.60&&score<.95
-   })
-   if(!supported){retry.run(x.k,Date.now()+86400000);continue}
+   const rows=g.pool.map(x=>({...x,v:find.get(x.rel,String(x.at))?.v})).filter(x=>x.v?.length===512)
+   const [x]=require('./select411.cjs').select(rows,g.views,1)
+   if(!x){
+    for(const r of rows)retry.run(r.k,Date.now()+86400000)
+    continue
+   }
+   const v=x.v
    if(!model)model=await cc.encoder()
    if(!await permit())return 23
    try{

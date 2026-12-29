@@ -155,7 +155,7 @@ function build(refs,e,feedback=[]){
   if(gate&&direct)gate.set(direct.work,10)
   const prior=gate?[...gate.values()].sort((a,b)=>b-a):null
   const role=clue?.work===name?clue.role:''
-  return {...(details?{top,routeGap:prior?prior[0]-prior[1]:undefined,minority:!direct&&support.get(base.name)<48&&base.name!==name&&base.name!==second?base.name:'',identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,limited:(support.get(name)||0)<32,references:workEvidence.get(name)?.n||0,closeWork:!direct&&top-next<.06,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
+  return {...(details?{top,agreement:base.name===name&&base.similarity>=.70&&workEvidence.get(name)?.best>=.80&&top-next>.10,routeGap:prior?prior[0]-prior[1]:undefined,minority:!direct&&support.get(base.name)<48&&base.name!==name&&base.name!==second?base.name:'',identity:cc?.work===name?cc.score:0,gap:top-next,sim:base.scores.find(x=>x.name===name)?.similarity||0,raw:base.scores[0].similarity}:{}),name,second,role,limited:(support.get(name)||0)<32,references:workEvidence.get(name)?.n||0,closeWork:!direct&&top-next<.06,learned:learned&&(direct||nearby[0]?.row)?.work===name,exact:!!direct,high:!!direct||name===base.name&&base.high&&top-next>=.055,suggest:base.suggest||top-next>.08}
  }
 }
 module.exports={build,evidence,cos,unpack}

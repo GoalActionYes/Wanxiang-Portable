@@ -28,7 +28,10 @@ function build(parts,personal=[],scope='auto'){
  const compare=game&&show&&require('./route47.cjs').build(parts,personal)
  const predict=(bytes,z,id)=>{
   const a=show?.(bytes,z,id,true),g=game?.(bytes,z,id,true)
-  const lead=compare?compare(bytes,z,a,g):0
+  let lead=compare?compare(bytes,z,a,g):0
+  // Only resolve close calls when the visual and character matches concur.
+  if(compare&&z&&!a.learned&&!g.learned&&Math.abs(lead)<1.45&&a.agreement!==g.agreement)
+   lead+=a.agreement ? .85 : -.85
   const anim=!!a&&(!g||a.exact||!g.exact&&lead>0)
   const first=anim?a:g,other=anim?g:a
   const kind=anim?'动漫':'游戏',alternate=anim?'游戏':'动漫'

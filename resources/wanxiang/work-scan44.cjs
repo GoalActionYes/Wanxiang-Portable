@@ -22,7 +22,8 @@ process.once('message',async payload=>{
   const cache=require('./pixels48.cjs').cache(c)
   const full=!!(!payload.lite&&rank.hasRoles&&ccip.available())
   const {encode}=require('./vision-core.cjs')
-  send({coverage:true,added:[...parts.games.unlabelled,...parts.animation.characters].filter(x=>x.automatic).length,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
+  const extra=[...parts.games.unlabelled,...parts.animation.characters].filter(x=>x.automatic)
+  send({coverage:true,added:extra.length,expandedTitles:new Set(extra.map(x=>x.work)).size,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
   let count=0
   for(const x of entries){
    let result

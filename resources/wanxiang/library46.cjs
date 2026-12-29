@@ -29,7 +29,7 @@ function install(c,rows,target=file(c)){
  }finally{db.close()}
 }
 // Never use the query path to select a work. Keys only exclude the query and stale references.
-function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite'),automatic=p.join(c.data,'自动参考410.sqlite')){
+function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite'),automatic=p.join(c.data,'自动参考410.sqlite'),expanded=p.join(c.data,'作品参考411.sqlite')){
  const shield=A.rules(c),extra=[],anime=[],characters=[],seen=new Set(),samples=new Map()
  const banned=new Set([...skip].map(k=>k.toLowerCase()))
  const safe=k=>!banned.has(k.toLowerCase())&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
@@ -46,12 +46,14 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
    for(const x of db.prepare('select * from sample limit 2000').iterate())if(!samples.has(x.k))samples.set(x.k,{...x,roleOnly:true,supplement:path===supplement})
    db.close();db=null
   }
-  if(automatic&&fs.existsSync(automatic)&&!fs.existsSync(p.join(c.data,'暂停自动参考'))){
+  for(const bank of [automatic,expanded]){
+   if(!bank||!fs.existsSync(bank)||fs.existsSync(p.join(c.data,'暂停自动参考')))continue
    try{
-    const corrected=new Set(require('./memory45.cjs').list(c).map(x=>x.id))
-    db=new DatabaseSync(automatic,{readOnly:true})
+    const feedback=require('./memory45.cjs').list(c)
+    const corrected=new Set(feedback.map(x=>x.id)),pixels=new Set(feedback.map(x=>x.v))
+    db=new DatabaseSync(bank,{readOnly:true})
     for(const x of db.prepare('select * from sample limit 384').iterate()){
-     if(!samples.has(x.k)&&!corrected.has(x.id)&&x.v?.length===512&&x.z?.length===3072)
+     if(!samples.has(x.k)&&!corrected.has(x.id)&&x.v?.length===512&&!pixels.has(Buffer.from(x.v).toString("base64"))&&x.z?.length===3072)
       samples.set(x.k,{...x,roleOnly:true,supplement:true,automatic:true})
     }
    }catch{}finally{db?.close();db=null}
