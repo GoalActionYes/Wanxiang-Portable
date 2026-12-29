@@ -45,7 +45,7 @@ function settings(data){
   raw=read(data,prefsName,65536)
   if(raw&&(raw.version!==1||typeof raw.enabled!=='boolean'))throw Error('prefs')
  }catch{return {version:1,enabled:false,blocked:true,mute:[],source:null}}
- return {version:1,enabled:raw?.enabled===true,feed:!!source&&source.key===raw?.feedKey,board:!!source&&source.key===raw?.feedKey&&source.key===raw?.boardKey,posters:!!source&&raw?.posterKey===source.key,source,free:raw?.free!==false,chineseOnly:raw?.chineseOnly===true,follow:raw?.follow===true,auto:raw?.auto===true,
+ return {version:1,enabled:raw?.enabled===true,feed:!!source&&source.key===raw?.feedKey,board:!!source&&source.key===raw?.feedKey&&source.key===raw?.boardKey,posters:!!source&&raw?.posterKey===source.key,previews:!!source&&raw?.previewKey===source.key,source,free:raw?.free!==false,chineseOnly:raw?.chineseOnly===true,follow:raw?.follow===true,auto:raw?.auto===true,
   mute:Array.isArray(raw?.mute)?raw.mute.filter(x=>typeof x==='string'&&x.length<=48).slice(-600):[]}
 }
 function change(data,values){
@@ -56,9 +56,11 @@ function change(data,values){
  next.feedKey=old.source&&(values.feed??old.feed)?old.source.key:''
  if(next.feedKey&&(values.board??old.board))next.boardKey=next.feedKey
  if(next.feedKey&&(values.posters??old.posters))next.posterKey=next.feedKey
+ if(next.enabled&&next.boardKey&&next.posterKey&&(values.previews??old.previews))next.previewKey=next.feedKey
  if(next.enabled&&!next.feedKey&&!next.free)throw Error('source')
  next.mute=values.undo?old.mute.slice(0,-1):values.ignore?[...new Set(old.mute.concat(values.ignore))].slice(-600):old.mute
  atomic(data,prefsName,next)
+ if(old.previews&&!next.previewKey)try{require('./daily-preview514.cjs').clear(data)}catch{}
  return settings(data)
 }
 function cache(data){

@@ -137,3 +137,10 @@
 @container(max-width:640px){#journey42 .wxCovers513{grid-auto-columns:calc((100% - 40px) / 5)}}
 @container(max-width:490px){#journey42 .wxCovers513{grid-auto-columns:calc((100% - 20px) / 3)}}
 @media(max-width:980px){#journey42 .wxRail513 .jHeading{gap:7px}}
+#trial512 .trialMessage:has(.trialPreview514:not([hidden])){flex:1;min-height:0;padding:10px 16px 12px;display:grid;grid-template-columns:auto auto;grid-template-rows:minmax(0,1fr) auto auto;justify-content:center;align-items:center;column-gap:6px;max-width:100%;box-sizing:border-box}
+#trial512 .trialMessage[hidden]{display:none!important}
+#trial512 .trialPreview514{grid-column:1/-1;display:block;max-width:min(80vw,600px);width:auto;height:100%;object-fit:contain;justify-self:center}
+#trial512 .trialPreview514[hidden]{display:none}
+#trial512 .trialPreview514:not([hidden])+p{grid-column:1/-1;margin:10px 0 4px;font-size:13px;color:#c3c7d4}
+#trial512 .trialPreview514:not([hidden])~button{justify-self:center}
+#trial512 .trialPreview514:not([hidden])~button:has(+button[hidden]){grid-column:1/-1}

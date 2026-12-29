@@ -108,16 +108,21 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
  function renderSettings(opt){
   title.textContent='上新设置';prefs.textContent='返回';swap.hidden=true
   const on=option('enabled','每日检查漫画更新',opt.enabled)
-  const fg=opt.source?option('feed',opt.source.host+' · 只取书目，点试读后在馆内打开原站',opt.feed):null
+  const fg=opt.source?option('feed',opt.source.host+' · 公开书目和馆内试读',opt.feed):null
   const chart=fg?option('board','昨日榜 · 按原榜名次选前 9 本中文漫画',opt.board):null
   const posters=fg?option('posters','在探索首页显示日榜封面',opt.posters):null
+  const previews=fg?option('previews','空闲时缓存日榜每本前 3 页预览',opt.previews):null
   const cn=fg?option('chineseOnly','只看有中文标记的漫画',opt.chineseOnly):null
-  if(fg)body.append(node('p','默认优先中文，同系列只有外文时也提醒。打开首页封面后，本机只缓存这一批小封面。点封面才加载正文。','dySmall'))
+  if(fg){
+   const progress=require('./daily-preview514.cjs').progress(data)
+   const line=progress?.count?'已备好 '+progress.full+' / '+progress.count+' 本，共 '+progress.pages+' 页预览。'+(progress.cooling?'稍后再试。':progress.full<progress.count?'其余预览会在空闲时补齐。':''):''
+   body.append(node('p',line+'每天最多 9 本。点开先看预览，再加载清晰图。换榜保留重复项，清理掉榜预览。关闭缓存会清空预览，保留在线书架。','dySmall'))
+  }
   const free=option('free','开放漫画 · '+D.seriesName+' 中文版',opt.free)
   const auto=option('auto','自动补已有的开放系列，每天最多一话',opt.auto)
   const optIn=option('follow','从第 1 话开始追《'+D.seriesName+'》',opt.follow)
   const sync=()=>{
-   if(fg){fg.disabled=!on.checked;chart.disabled=cn.disabled=!on.checked||!fg.checked;posters.disabled=chart.disabled||!chart.checked}
+   if(fg){fg.disabled=!on.checked;chart.disabled=cn.disabled=!on.checked||!fg.checked;posters.disabled=chart.disabled||!chart.checked;previews.disabled=posters.disabled||!posters.checked}
    free.disabled=!on.checked;auto.disabled=!on.checked||!free.checked;optIn.disabled=auto.disabled||!auto.checked
   }
   body.onchange=sync;sync()

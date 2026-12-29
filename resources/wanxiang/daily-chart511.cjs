@@ -80,7 +80,10 @@ async function pull(source,{signal,permit,bounded,at,transport=fetch}){
  const rows=[]
  for(let i=0;i<chart.items.length;i+=25){
   const page=chart.items.slice(i,i+25)
-  rows.push(...merge(page,await request(page),at))
+  const raw=await request(page)
+  const result=JSON.parse(raw)?.gmetadata
+  if(!Array.isArray(result)||!page.every(r=>result.some(v=>v&&v.gid+'/'+v.token===r.id&&!v.error)))throw Error('metadata')
+  rows.push(...merge(page,raw,at))
  }
  return {key:ref.key,last:at,lastTry:at,listed:chart.count,scanned:chart.items.length,rows:rows.sort((a,b)=>a.rank-b.rank)}
 }

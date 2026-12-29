@@ -4,8 +4,8 @@ const fs=require('node:fs'),p=require('node:path'),os=require('node:os'),crypto=
 const digest=buf=>crypto.createHash('sha256').update(buf).digest('hex')
 const mine=(a,b)=>a&&a.pid===process.pid&&a.nonce===b.nonce
 const pause=ms=>new Promise(done=>setTimeout(done,ms))
-function lease(data){
- const f=p.join(S.assertRoot(data),'漫画上新5.lock')
+function lease(data,kind){
+ const f=p.join(S.assertRoot(data),kind==='日榜试读5.lock'?kind:'漫画上新5.lock')
  const own={version:1,pid:process.pid,nonce:crypto.randomUUID(),at:Date.now()}
  for(let i=0;i<2;i++){
   try{
@@ -197,7 +197,9 @@ async function run(c,ops={}){
    try{
     const http=ops.chartTransport||(ops.get?async()=>{throw Error('target')}:fetch)
     const transport=(url,opt)=>{requests++;return http(url,opt)}
-    cache.board=await require('./daily-chart511.cjs').pull(o.source,{signal,permit,bounded,at,transport})
+    const next=await require('./daily-chart511.cjs').pull(o.source,{signal,permit,bounded,at,transport})
+    if(cache.board?.listed===50&&next.listed<50)throw Error('format')
+    cache.board=next
    }catch(e){
     if(signal?.aborted||e.message==='stopped')throw Error('stopped')
     cache.board={...cache.board,key:o.source.key,lastTry:at,retry:at+3600000,error:safeError(e)}
@@ -250,4 +252,4 @@ async function idle(c,permit,signal){
  if(!c.externalIdle||!S.due(c))return
  try{await run(c,{permit,signal})}catch{}
 }
-module.exports={validImage,bounded,fetchData,receive,run,idle}
+module.exports={lease,validImage,bounded,fetchData,receive,run,idle}

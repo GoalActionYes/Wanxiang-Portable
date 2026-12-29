@@ -13,7 +13,13 @@ function target(profile,req){
  if(!rec)return
  const href=O.resolve(rec,opts)
  if(!href)return
- return {href,gid:rec.origin==='free'?'':rec.id.split('/')[0],origin:new URL(href).origin}
+ const book={href,gid:rec.origin==='free'?'':rec.id.split('/')[0],origin:new URL(href).origin}
+ if(!profile.lockAll&&book.gid&&Number.isInteger(req.page)&&req.page>=1&&req.page<=3&&!req.directory){
+  const pic=require('../wanxiang/daily-preview514.cjs').lookup(data,rec.origin,rec.id)?.pages[req.page-1]
+  const direct=pic?.path&&book.origin+pic.path
+  if(direct&&allowed(book,direct))book.direct=direct
+ }
+ return book
 }
 function allowed(book,href){
  try{
@@ -202,7 +208,7 @@ function mount(win,profile){
  function open(req,book){
   const view=new WebContentsView({webPreferences:{session:isolate(),sandbox:true,contextIsolation:true,webSecurity:true,nodeIntegration:false,nodeIntegrationInSubFrames:false,nodeIntegrationInWorker:false,webviewTag:false,allowRunningInsecureContent:false,plugins:false,disableDialogs:true,devTools:false,spellcheck:false,navigateOnDragDrop:false,autoplayPolicy:'user-gesture-required'}})
   const wc=view.webContents
-  const t=current={book,view,wc,ticket:req.ticket,top:req.top,wide:!!req.wide,cover:!!book.gid,serial:0,prev:'',next:''}
+  const t=current={book,view,wc,ticket:req.ticket,top:req.top,wide:!!req.wide,cover:!!book.gid&&!book.direct,serial:0,prev:'',next:''}
   view.setBackgroundColor('#16171d');view.setVisible(false)
   win.contentView.addChildView(view);position(t)
   wc.setAudioMuted(true)
@@ -221,7 +227,7 @@ function mount(win,profile){
   wc.on('did-fail-load',(_e,code,_reason,_url,main)=>{if(main&&code!==-3&&!t.failure)fail(t,'network')})
   wc.on('did-navigate',(_e,_url,status)=>{if(status>=400)fail(t,status===429?'limited':status===403||status===404||status===401?'restricted':'network')})
   wc.on('render-process-gone',()=>fail(t,'network'))
-  navigate(t,book.href)
+  navigate(t,book.direct||book.href)
  }
  ipcMain.handle('trial512',(event,req)=>{
   if(host.isDestroyed()||event.sender!==host||event.senderFrame!==host.mainFrame||!Number.isSafeInteger(req?.ticket))return false

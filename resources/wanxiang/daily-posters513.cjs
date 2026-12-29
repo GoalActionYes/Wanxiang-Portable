@@ -78,7 +78,25 @@ async function image(url,signal,transport){
  if(!['webp','jpeg'].includes(info.format)||type!=='image/'+info.format||info.pages>1||!(info.width>=24&&info.height>=24&&info.width<=1024&&info.height<=1024))throw Error('format')
  return 'data:'+type+';base64,'+buf.toString('base64')
 }
-async function fetchCovers(data,wanted,{signal,notify=()=>{},transport=fetch}={}){
+// Keep covers only for books that survived a successful reselection.
+// Rebinding by exact source and gallery id avoids downloading the same cover twice.
+function rotate(data,mem,prefs,ids){
+ if(!enabled(prefs)||!Array.isArray(ids)||ids.length>9||mem.board?.error)return
+ const key=stamp(mem,prefs)
+ if(!key)return
+ const old=S.read(data,name,4*1024*1024)
+ if(!old||old.version!==1||typeof old.key!=='string'||!old.key.startsWith(prefs.source.key+'-')||!Array.isArray(old.rows)||old.rows.length>9)return
+ const allowed=new Set(Board.saved(mem,prefs).filter(x=>x.zh&&!prefs.mute.includes(x.id)).map(x=>x.id))
+ if(!ids.every(id=>allowed.has(id)))return
+ const rows=ids.map(id=>old.rows.find(x=>picture(x)&&x.id===id)).filter(Boolean)
+ if(old.key===key&&old.rows.length===rows.length&&rows.every((x,i)=>x===old.rows[i]))return
+ if(stamp(S.cache(data),S.settings(data))===key){
+  const latest=S.read(data,name,4*1024*1024)
+  if(latest?.key!==old.key||latest.rows?.length!==old.rows.length)return
+  S.atomic(data,name,{version:1,key,rows})
+ }
+}
+async function fetchCovers(data,wanted,{signal,notify=()=>{},transport=fetch,serial=false}={}){
  const prefs=S.settings(data)
  if(!enabled(prefs)||!Array.isArray(wanted)||wanted.length<1||wanted.length>9)return {ok:false}
  const mem=S.cache(data),key=stamp(mem,prefs)
@@ -106,13 +124,13 @@ async function fetchCovers(data,wanted,{signal,notify=()=>{},transport=fetch}={}
    }catch{}
   }
  }
- await Promise.all([worker(),worker()])
+ if(serial)await worker();else await Promise.all([worker(),worker()])
  if(!current()||stamp(S.cache(data),prefs)!==key)return {ok:false}
  const rows=pick.filter(r=>stored.has(r.id)).map(r=>({id:r.id,src:stored.get(r.id)}))
  if(rows.length)S.atomic(data,name,{version:1,key,rows})
  return {ok:rows.length===pick.length,count:rows.length}
 }
-module.exports={name,enabled,cached,picture,thumb,fetchCovers}
+module.exports={name,enabled,cached,picture,thumb,fetchCovers,rotate}
 if(require.main===module&&process.connected){
  const ctrl=new AbortController()
  try{require('node:os').setPriority(10)}catch{}

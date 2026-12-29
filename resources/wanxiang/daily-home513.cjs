@@ -74,7 +74,7 @@ module.exports=function({ui,node,data,launchJob,library,requestRank,play,locked}
  function sync(mem,o){
   if(!host?.isConnected)return
   if(!P.enabled(o)){if(wrap.isConnected)refreshHome();return}
-  if(last!==o.source.key+'-'+mem.board?.last+'-'+o.mute.join(',')||wrap.isConnected&&Date.now()-latest>300000)refreshHome()
+  if(last!==o.source.key+'-'+mem.board?.last+'-'+o.mute.join(',')||wrap.isConnected&&failedAt&&Date.now()-failedAt>300000)refreshHome()
  }
  function refreshHome(){
   const target=ui.querySelector('#journey42')
@@ -143,6 +143,7 @@ module.exports=function({ui,node,data,launchJob,library,requestRank,play,locked}
   if(!c||!host?.isConnected){if(!c)refreshHome();return}
   if(last!==c.key){attach(host);return}
   if(failed){
+   failedAt=Date.now()
    if(!rows.length){label.textContent='匹配暂不可用';rail.replaceChildren(node('p','暂时无法匹配书架，可点「更多上新」重试。'))}
    return
   }
@@ -156,7 +157,7 @@ module.exports=function({ui,node,data,launchJob,library,requestRank,play,locked}
    if(worker!==job)return
    job=null
    if(key!==last)return
-   if(!ok)failedAt=Date.now()
+   failedAt=ok?0:Date.now()
    const saved=P.cached(data,c.mem,c.o)
    for(const src of saved)if(!pics.has(src.id)){pics.set(src.id,src.src);fill(src)}
    for(const [id,v] of cards)if(!pics.has(id))v.text.textContent='点击试读'
