@@ -2,8 +2,9 @@
 const W=require('./works44.cjs'),F=require('./fusion45.cjs'),L=require('./library46.cjs')
 function prepare(c,skip,allow=()=>true,refs=W.reference(c,skip),pack=L.load(c,skip,allow),scope='auto'){
  const existing=new Set(refs.map(r=>r.k))
- const games=scope==='anime'?{extra:[],characters:[]}:F.evidence(c,refs,skip,allow)
- const animation=scope==='game'||!pack.anime.length?{extra:[],characters:[]}:F.evidence(c,pack.anime,skip,allow)
+ const shared={}
+ const games=scope==='anime'?{extra:[],characters:[]}:F.evidence(c,refs,skip,allow,shared)
+ const animation=scope==='game'||!pack.anime.length?{extra:[],characters:[]}:F.evidence(c,pack.anime,skip,allow,shared)
  games.unlabelled=[]
  for(const r of pack.extra)if(!existing.has(r.k))games.extra.push(r)
  for(const x of pack.characters){

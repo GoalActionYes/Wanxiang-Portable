@@ -13,7 +13,7 @@ process.once('message',async payload=>{
   if(!Array.isArray(entries)||!entries.length||entries.length>20)throw Error('请先选择待识别的图片')
   const guards=A.rules(c)
   const skip=new Set(entries.map(x=>p.relative(c.image,x.src)))
-  const parts=recognition.prepare(c,skip,undefined,undefined,undefined,payload.scope)
+  const {parts,reused}=require('./warm501.cjs').prepare(c,skip,payload.scope,()=>recognition.prepare(c,skip,undefined,undefined,undefined,payload.scope))
   parts.games.cache=p.join(c.data,'游戏匹配46.bin')
   parts.animation.cache=p.join(c.data,'动漫匹配46.bin')
   parts.cache=p.join(c.data,'分类匹配46.bin')
@@ -28,7 +28,7 @@ process.once('message',async payload=>{
   const key=require('crypto').createHash('sha256').update(JSON.stringify([...catalog].sort())).digest('hex')
   const extra=[...parts.games.unlabelled,...parts.games.characters,...parts.animation.characters,...parts.context]
    .filter(x=>x.automatic&&(payload.scope==='anime'?x.anime:payload.scope==='game'?!x.anime:true))
-  send({coverage:true,canRead,scene:!payload.lite,added:extra.length,expandedTitles:new Set(extra.map(x=>x.work)).size,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
+  send({coverage:true,reused,canRead,scene:!payload.lite,added:extra.length,expandedTitles:new Set(extra.map(x=>x.work)).size,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
   let count=0
   for(const x of entries){
    let result
@@ -43,7 +43,7 @@ process.once('message',async payload=>{
     const v=prior.v||await encode(bytes)
     let z=prior.z
     if(full&&!z){
-     if(encoder===undefined)try{encoder=await ccip.encoder()}catch{encoder=null}
+     if(encoder===undefined)try{encoder=await ccip.encoder({interactive:true})}catch{encoder=null}
      if(encoder)try{z=await encoder.encode(bytes)}catch{}
     }
     if(!prior.v||z&&!prior.z)cache.put(id,v,z)

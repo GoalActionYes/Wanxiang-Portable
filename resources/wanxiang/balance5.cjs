@@ -20,25 +20,44 @@ function top5(bank,v){
  return top
 }
 const mean=(a,n)=>a.slice(0,n).reduce((x,y)=>x+y,0)/Math.min(a.length,n)
+// The squared distance of two unit vectors with dot > .985 is below .03.
+// Reject only provably distant pairs, then use the original dot test.
+function similar(a,b,limit){
+ let distance=0
+ for(let i=0;i<768;i++){
+  const d=a[i]-b[i]
+  distance+=d*d
+  if(distance>limit)return false
+ }
+ return cos(a,b)>.985
+}
+function centered(x,global,divisor){
+ const out=new Float32Array(768)
+ for(let j=0;j<768;j++)out[j]=x[j]/divisor-global[j]
+ return unit(out)
+}
 function summary(refs,characters){
  const groups=new Map(),global=new Float32Array(768)
  let size=0
  for(const x of refs){
-  if(!groups.has(x.name))groups.set(x.name,{name:x.name,n:0,bank:[],mean:new Float32Array(768)})
+  if(!groups.has(x.name))groups.set(x.name,{name:x.name,n:0,maxNorm:1,bank:[],mean:new Float32Array(768)})
   groups.get(x.name).n++
  }
  for(const {work,z} of characters){
   const g=groups.get(work)
-  if(!g||!z||g.bank.some(x=>cos(z,x)>.985))continue
+  if(!g||!z)continue
+  const norm=cos(z,z),limit=norm+g.maxNorm-1.97+1e-8
+  if(g.bank.some(x=>similar(z,x,limit)))continue
+  g.maxNorm=Math.max(g.maxNorm,norm)
   g.bank.push(z)
   size++
   for(let j=0;j<768;j++){g.mean[j]+=z[j];global[j]+=z[j]}
  }
  if(size)for(let j=0;j<768;j++)global[j]/=size
  for(const g of groups.values()){
-  if(g.bank.length)g.center=unit(g.mean.map((x,i)=>x/g.bank.length-global[i]))
+  if(g.bank.length)g.center=centered(g.mean,global,g.bank.length)
   g.fraction=Math.min(1,g.bank.length/6)
-  g.centered=g.bank.map(z=>unit(z.map((x,i)=>x-global[i])))
+  g.centered=g.bank.map(z=>centered(z,global,1))
  }
  return {groups,global,size}
 }

@@ -31,9 +31,12 @@ function makeMatcher(lib){
   return predict
  }finally{db.close()}
 }
-async function encoder(){
+async function encoder(options){
+ // Keep idle analysis single-threaded. Only an explicit picture search on
+ // larger machines may use one additional worker, with spinning disabled.
+ const threads=options?.interactive===true&&require('node:os').availableParallelism()>=24?2:1
  const ort=require('./ai/node_modules/onnxruntime-node'),sharp=native()
- const opt={executionProviders:['cpu'],intraOpNumThreads:1,interOpNumThreads:1,executionMode:'sequential',enableCpuMemArena:false,enableMemPattern:false,extra:{session:{intra_op:{allow_spinning:'0'},inter_op:{allow_spinning:'0'}}}}
+ const opt={executionProviders:['cpu'],intraOpNumThreads:threads,interOpNumThreads:1,executionMode:'sequential',enableCpuMemArena:false,enableMemPattern:false,extra:{session:{intra_op:{allow_spinning:'0'},inter_op:{allow_spinning:'0'}}}}
 const run=async(model,input)=>{const out=await model.run({[model.inputNames[0]]:input});return out[model.outputNames[0]]}
  const model=await ort.InferenceSession.create(modelFile,opt)
  const area=384*384,means=[.48145466,.4578275,.40821073],std=[.26862954,.26130258,.27577711],lut=Array.from({length:3},(_,c)=>Float32Array.from({length:256},(_,i)=>(i/255-means[c])/std[c]))

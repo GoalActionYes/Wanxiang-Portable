@@ -4,23 +4,30 @@ const W=require('./works44.cjs'),A=require('./inventory.cjs'),M=require('./match
 function normalize(v){
  const n=Math.hypot(...v)
  if(!n||!Number.isFinite(n))throw Error('无效的角色向量')
- return Float32Array.from(v,x=>x/n)
+ const out=new Float32Array(v.length)
+ for(let i=0;i<v.length;i++)out[i]=v[i]/n
+ return out
 }
 const unpack=b=>normalize(new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+3072)))
 function cos(a,b){let sum=0;for(let i=0;i<768;i++)sum+=a[i]*b[i];return sum}
-function evidence(c,refs,skip=new Set(),allow=()=>true){
+function evidence(c,refs,skip=new Set(),allow=()=>true,shared={}){
  const names=new Map(),votes=new Map(),characters=[],extra=[],shield=A.rules(c)
  const used=new Set(refs.map(r=>r.k))
  const safe=k=>!skip.has(k)&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
  const open=f=>new DatabaseSync(p.join(c.data,f),{readOnly:true})
  let lib,features,ref,teach
  try{
-  lib=open('图库索引.sqlite')
   const byKey=new Map(refs.map(r=>[r.k,r]))
-  const roleByKey=new Map()
-  for(const {rel,name} of lib.prepare("select p.rel,t.name from pic p join tag t on p.labels=cast(t.id as text) where t.trail like '核心角色 / %' or t.trail like '其他角色 / %'").iterate()){
-   if(!safe(rel))continue
-   roleByKey.set(rel,name)
+  let roleByKey=shared.roleByKey
+  if(!roleByKey){
+   lib=open('图库索引.sqlite')
+   roleByKey=new Map()
+   for(const {rel,name} of lib.prepare("select p.rel,t.name from pic p join tag t on p.labels=cast(t.id as text) where t.trail like '核心角色 / %' or t.trail like '其他角色 / %'").iterate()){
+    if(safe(rel))roleByKey.set(rel,name)
+   }
+   shared.roleByKey=roleByKey
+  }
+  for(const [rel,name]of roleByKey){
    const row=byKey.get(rel)
    if(!row)continue
    if(!votes.has(name))votes.set(name,new Map())
@@ -35,6 +42,7 @@ function evidence(c,refs,skip=new Set(),allow=()=>true){
    if(x&&names.get(role)===x.name)characters.push({work:x.name,role,v:x.v})
   }
   features=open('图库视觉-v1.sqlite')
+  features.exec('begin')
   const find=features.prepare('select v from features where k=?')
   const seen=new Set()
   for(const [k,role] of roleByKey){

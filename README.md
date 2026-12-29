@@ -2,16 +2,18 @@
 
 在 Windows 10 / 11 x64 上管理本机图片、视频和漫画。解压即可用，无需登录、安装 Billfish 或另装 Node.js。
 
-**[下载 Windows 免安装版](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.0.0/Wanxiang-5.0.0-win-x64.zip)**　[SHA-256 校验文件](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.0.0/Wanxiang-5.0.0-win-x64.zip.sha256)　[发行记录](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.0.0)
+**[下载 Windows 免安装版](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.0.1/Wanxiang-5.0.1-win-x64.zip)**　[SHA-256 校验文件](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.0.1/Wanxiang-5.0.1-win-x64.zip.sha256)　[发行记录](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.0.1)
 
 ## 第一次使用
 
-1. 完整解压 **Wanxiang-5.0.0-win-x64.zip** 到一个可写的本地文件夹，运行 **万象藏馆.exe**。GitHub 自动生成的 Source code 压缩包只有源码。
+1. 完整解压 **Wanxiang-5.0.1-win-x64.zip** 到一个可写的本地文件夹，运行 **万象藏馆.exe**。GitHub 自动生成的 Source code 压缩包只有源码。
 2. 给藏馆起名，选择图片、视频、漫画目录中的至少一种。目录可以分开。漫画建议一书一夹，也支持 ZIP、CBZ 和 PDF。视频优先使用 MP4 或 WebM，无法解码时可用系统播放器。
 3. 点「创建并打开」，等待首次索引。首页可直接继续上次欣赏的内容，或从推荐里选一项。新增素材后可以刷新书架、同步图库或刷新视频。
 4. 在窗口顶部「藏馆」菜单切换或新建资料库。需要浏览而不改动原件时，请在左侧「备份与恢复」中开启「原件只读模式」。
 
-## 5.0.0 使用指南
+## 5.0.1 使用指南
+
+本次维护更新减少了角色参考的重复读取。大图库在本机最多复用一份准备好的匹配数据，上限 48 MiB。查询时仍重新计算候选，索引、参考、保护范围或纠正记录有变时会重新准备。仅在系统提供至少 24 个逻辑处理器且已装有可用角色组件时，手动识别可用两个计算线程。空闲分析保留原单线程设置。
 
 ### 按作品、人物、作者找内容
 
@@ -81,7 +83,7 @@
 ./Package.ps1 -BaseZip ./Wanxiang-4.0.0-win-x64.zip -OutputDirectory ./dist
 ```
 
-使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
+使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs`、`check5-ranking.cjs`、`check501.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
 
 ## 早期版本记录
 

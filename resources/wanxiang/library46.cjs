@@ -61,13 +61,16 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
   if(!fs.existsSync(p.join(c.data,'图库索引.sqlite')))return {extra,anime,characters,context}
   photos=new DatabaseSync(p.join(c.data,'图库索引.sqlite'),{readOnly:true})
   features=new DatabaseSync(p.join(c.data,'图库视觉-v1.sqlite'),{readOnly:true})
+  // Reuse a single read snapshot instead of reacquiring a file lock per picture.
+  features.exec('begin')
   const lookup=features.prepare('select v from features where k=? and stamp=?')
   const aliases=require('./rebind5.cjs').aliases(c)
   const used=new Map()
-  const times=JSON.stringify([...samples.values()].map(x=>+x.stamp))
+  const stamps=new Set([...samples.values()].map(x=>+x.stamp))
+  const times=JSON.stringify([...stamps])
   for(const r of photos.prepare("select rel,at from pic where instr(rel,'动漫\\')>0 or at in (select value from json_each(?))").iterate(times)){
-   const current=hash(r.rel)
-   const x=samples.size?samples.get(current)||samples.get(aliases.get(current)):null
+   const current=stamps.has(+r.at)?hash(r.rel):null
+   const x=current?samples.get(current)||samples.get(aliases.get(current)):null
    if(x&&String(r.at)===x.stamp&&safe(r.rel)){
     const v=W.decode(x.v),z=F.unpack(x.z)
     if(allow(v,null)&&allow(null,z)){
@@ -82,7 +85,7 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
     }
    }
    const name=animeTitle(r.rel)
-   if(!name||!safe(r.rel)||(used.get(name)||0)>=180)continue
+   if(!name||(used.get(name)||0)>=180||!safe(r.rel))continue
    const bytes=lookup.get(r.rel,String(r.at))?.v
    if(bytes?.length!==512)continue
    const k=Buffer.from(bytes).toString('base64')
