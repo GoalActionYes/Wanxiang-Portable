@@ -1,6 +1,6 @@
 'use strict'
 const S=require('./daily-store51.cjs'),D=require('./daily-core51.cjs'),reply=require('./reply5.cjs')
-module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,openBook,onNew,ready,remote}){
+module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,openBook,onNew,ready,trial,onTrial,library=()=>undefined,commit=()=>false,choose=async()=>{},onlineLookup=lookup}){
  const {data}=profile
  const node=(tag,txt,cls)=>{
   const el=document.createElement(tag)
@@ -21,6 +21,8 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
  foot.append(msg,reload);pane.append(top,notice,body,foot);ui.append(pane)
  let options=false,recs=null,batch=0,ranking,request,last=0,forceScan=false,lastSeen='',changed=0,firstOpen=true,rankId=0,showChart=true
  const say=text=>{notice.textContent=text;notice.hidden=!text}
+ const online=require('./online-view512.cjs')({ui,pane,top,prefs,mode,swap,body,title,reload,msg,say,node,button,data,library,commit,choose,lookup:onlineLookup,books,openBook,trial,onTrial,
+  backToDaily:()=>{options=false;body.scrollTop=0;paint();pulse();if(!recs)rank()}})
  function launch(kind,payload,done){
   const proc=launchJob('daily-job51.cjs',[kind])
   let answer=false
@@ -40,7 +42,7 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
  function stop(proc){try{if(proc?.connected)proc.disconnect()}catch{}}
  const issue=code=>({locked:'原件保护已开启，已暂停自动补新。',occupied:'收件目录已有同名文件，保留现状。',space:'磁盘空间不足，自动补新已暂停。',metadata:'书目信息异常，已保留原件。',changed:'下载文件与记录不符，已暂停。',large:'超过单次下载限制，已暂停。',image:'格式校验未通过，暂未入库。',failed:'暂时无法检查，已保留原来的推荐。',format:'来源格式变化，已保留上次结果。',stopped:'已暂停。'}[code]||'连接暂时中断，保留已有内容，稍后自动重试。')
  function rank(){
-  if(!pane.open||options)return
+  if(!pane.open||options||online.active)return
   const opt=S.settings(data)
   if(!opt.enabled){recs=null;paint();return}
   if(ranking){forceScan=true;return}
@@ -57,7 +59,7 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   ranking=launch('rank',{books:rows,pins},res=>{
    if(token!==rankId)return
    ranking=null
-   if(!pane.open)return
+   if(!pane.open||online.active||online.preview)return
    if(forceScan){forceScan=false;rank();return}
    if(options)return
    if(res.state==='failed'){say('暂时无法匹配书架，请重试。');recs={rows:[],next:[]}}
@@ -71,7 +73,7 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   else last=0
  }
  function pulse(manual=false){
-  if(!profile.comic||profile.lockAll||request||!manual&&!ready())return
+  if(online.preview||!profile.comic||profile.lockAll||request||!manual&&!ready())return
   const now=Date.now(),stamp=D.day(now)
   if(!manual&&now-last<5*60000&&stamp===lastSeen)return
   last=now;lastSeen=stamp
@@ -83,7 +85,7 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
    request=null
    const mem=S.cache(data)
    arrivals(mem)
-   if(!pane.open)return
+   if(!pane.open||online.active)return
    if(res.state==='failed')say(issue('failed'))
    else if(res.state==='busy')say('正在后台检查，稍后会显示新结果。')
    else if(res.downloaded)say('已加入书架 · '+D.seriesName+' 第'+res.downloaded.episode+'话')
@@ -91,7 +93,7 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
    else if(res.error)say(issue(res.error))
    if(!options){paint();rank()}
   })
-  if(pane.open&&!options)paint()
+  if(pane.open&&!options&&!online.active)paint()
  }
  function option(key,text,checked){
   const wrap=node('label'),check=node('input')
@@ -102,7 +104,7 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
  function renderSettings(opt){
   title.textContent='上新设置';prefs.textContent='返回';swap.hidden=true
   const on=option('enabled','每日检查漫画更新',opt.enabled)
-  const fg=opt.source?option('feed',opt.source.host+' · 只取书目，点选后打开原站',opt.feed):null
+  const fg=opt.source?option('feed',opt.source.host+' · 只取书目，点试读后在馆内打开原站',opt.feed):null
   const chart=fg?option('board','昨日榜 · 按原榜名次选前 9 本中文漫画',opt.board):null
   const cn=fg?option('chineseOnly','只看有中文标记的漫画',opt.chineseOnly):null
   if(fg)body.append(node('p','默认优先中文，同系列只有外文时也提醒。日榜仅向原站查询榜内公开条目的书目信息。','dySmall'))
@@ -119,9 +121,10 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   row.append(button('保存','save','dyAccent'))
   if(opt.mute.length)row.append(button('撤回最近一次忽略','undo'))
   body.append(row)
-  msg.textContent=opt.blocked?'配置异常，已停止联网。':'可以随时关闭。关闭后保留本地已收录的漫画。'
+  msg.textContent=opt.blocked?'配置异常，已停止联网。':'可以随时关闭。关闭后保留本地漫画和在线书架。'
   reload.hidden=true
  }
+ let currentSettings
  function item(title,subtitle,action,btn,kind,id,canIgnore=false,position=0){
   const line=node('article'),desc=node('div')
   const h=node('b',title)
@@ -129,13 +132,14 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   desc.append(h);if(subtitle)desc.append(node('span',subtitle))
   const b=button(btn,action,'dyLink')
   b.dataset.id=String(id);b.dataset.source=kind
-  if(action==='external')b.title='使用默认浏览器打开原站'
+  if(action==='external'){b.title='在万象藏馆内打开原站试读，不自动加入书架'}
   if(position){
    line.className='dyRank';line.dataset.rank=String(position)
    const n=node('small','#'+position)
    n.title='原榜第 '+position+' 名';line.append(n)
   }
   line.append(desc,b)
+  if(action==='external')online.offer(line,kind,String(id),currentSettings)
   if(canIgnore){
    const skip=button('×','ignore','dyIgnore')
    skip.dataset.id=id;skip.title='不再推荐这本';skip.setAttribute('aria-label','不再推荐这本')
@@ -144,8 +148,9 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   body.append(line)
  }
  function paint(){
-  if(!pane.open)return
+  if(!pane.open||online.active)return
   const opt=S.settings(data),mem=S.cache(data),lastTry=Math.max(opt.feed?mem.stories?.last||0:0,opt.free?mem.free?.last||0:0,opt.board?mem.board?.last||0:0)
+  currentSettings=opt;online.refresh();online.header(opt,options)
   const scroll=body.scrollTop
   body.replaceChildren();body.onchange=null;mode.hidden=swap.hidden=true
   if(options){renderSettings(opt);return}
@@ -174,7 +179,7 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   if(saved||matched.length){
    body.append(node('h2','你在追的系列'))
    if(saved)item(saved.title,'已在书架 · 中文','read','阅读','local',saved.id)
-   for(const r of matched)item(r.title,r.match+' · '+r.why+' · '+(r.zh?'中文':'外文'),'external','原站 ↗','story',r.id,true)
+   for(const r of matched)item(r.title,r.match+' · '+r.why+' · '+(r.zh?'中文':'外文'),'external','试读','story',r.id,true)
   }
   if(showDaily){
    const fresh=D.day(mem.board.last)===D.day()
@@ -183,12 +188,12 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
    h.className='dyBoardTitle'
    h.append(node('small','原榜名次 · 已去重'))
    body.append(h)
-   for(const r of chartRows)item(r.title,r.match?r.match+' · '+r.why:'','external','原站 ↗','story',r.id,true,r.rank)
+   for(const r of chartRows)item(r.title,r.match?r.match+' · '+r.why:'','external','试读','story',r.id,true,r.rank)
    if(!chartRows.length)body.append(node('p',!recs||request?'正在整理榜单…':'这批没有新的中文漫画，可点「看新作」。','dySmall'))
   }
   if(others.length){
    body.append(node('h2','今日推荐'))
-   for(const r of others)item(r.title,r.why+' · 中文','external','原站 ↗','story',r.id,true)
+   for(const r of others)item(r.title,r.why+' · 中文','external','试读','story',r.id,true)
   }
   if(!showDaily&&!current.length&&opt.feed&&!matched.length)body.append(node('p',!recs||request?'正在整理推荐…':'这批没有符合条件的更新。','dySmall'))
   if(local.length){
@@ -200,23 +205,26 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   if(allowed.length&&!saved){
    const first=allowed.find(x=>x.n===mem.next)||allowed.find(x=>x.n===1)||allowed[0]
    body.append(node('h2','开放漫画'))
-   item(D.seriesName+' · 中文 '+allowed.length+' 话','David Revoy · '+(opt.follow&&opt.auto?'已追更':'可从设置开启追更'),'external','原站 ↗','free',first.n)
+   item(D.seriesName+' · 中文 '+allowed.length+' 话','David Revoy · '+(opt.follow&&opt.auto?'已追更':'可从设置开启追更'),'external','试读','free',first.n)
   }
   if(!body.childElementCount)body.append(node('p',request?'正在检查更新…':'还没有上新记录。','dySmall'))
   body.scrollTop=scroll
  }
- function present(){
+ function present(onlineOnly=false){
   if(pane.open)return
   rankId++;stop(ranking);ranking=null
   options=false;showChart=true;batch=0;recs=null;forceScan=false;say('')
-  pane.showModal();paint()
+  online.reset()
+  pane.showModal()
+  if(onlineOnly===true){online.show();return}
+  paint()
   if(firstOpen){last=0;firstOpen=false}
   pulse(false);rank()
  }
  // Native dialog close events can arrive after a subsequent showModal().
  pane.addEventListener('close',()=>{
   if(pane.open)return
-  rankId++;stop(ranking);ranking=null;recs=null;body.replaceChildren()
+  rankId++;stop(ranking);ranking=null;recs=null;online.reset();body.replaceChildren()
  })
  pane.addEventListener('click',async e=>{
   e.stopPropagation()
@@ -224,6 +232,9 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
   const d=b.dataset,a=d.dact
   try{
    if(a==='close'){pane.close();return}
+   if(online.active||['external','keep','shelfItem','online'].includes(a)){
+    await online.handle(b);return
+   }
    if(a==='settings'){options=!options;body.scrollTop=0;say('');paint();if(!options&&!recs)rank();return}
    if(a==='save'){
     const state=Object.fromEntries([...body.querySelectorAll('input')].map(x=>[x.name,x.checked]))
@@ -241,14 +252,9 @@ module.exports=function({ui,profile,launchJob,books,lookup,peek,status,tags,open
     S.change(data,{ignore:d.id});say('已忽略，可从设置撤回。');paint();if(showChart&&recs?.board?.length)rank();return
    }
    if(a==='read'){const dest=lookup(d.id);if(dest){pane.close();openBook(dest)}else say('书架正在更新，请稍后重试。');return}
-   if(a==='external'){
-    const addr=S.urlFor(data,d.source,d.id)
-    if(!addr){say('该条目已过期，请刷新。');return}
-    await remote(addr);return
-   }
-  }catch{say(a==='external'?'无法打开原站，请检查默认浏览器。':'暂时无法保存变更，原来的记录已保留。')}
+  }catch{say(a==='external'||a==='revisit'?'暂时无法打开试读，请稍后再试。':'暂时无法保存变更，原来的记录已保留。')}
  })
  window.addEventListener('beforeunload',()=>{stop(request);stop(ranking)})
  if(profile.comic)setTimeout(()=>pulse(),5000)
- return {present,pulse,get open(){return pane.open}}
+ return {present,pulse,key:online.key,get open(){return pane.open}}
 }

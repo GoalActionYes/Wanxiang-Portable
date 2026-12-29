@@ -38,6 +38,7 @@ app.whenReady().then(()=>{
  schedule=require('./idle.cjs')(node)
  const {width,height}=require('electron').screen.getPrimaryDisplay().workAreaSize
  w=new BrowserWindow({width:Math.min(width,1440),height:Math.min(height,930),minWidth:830,minHeight:540,backgroundColor:'#15161c',show:false,webPreferences:{preload:p.join(__dirname,'preload.cjs'),sandbox:false,contextIsolation:true,nodeIntegration:false,webviewTag:false}})
+ require('./online-reader512.cjs').mount(w,()=>!setup&&db.list.find(x=>x.id===db.active))
  w.webContents.setWindowOpenHandler(()=>({action:'deny'}))
  w.webContents.on('will-navigate',e=>e.preventDefault())
  w.webContents.session.setPermissionRequestHandler((_,__,cb)=>cb(false))
@@ -45,6 +46,10 @@ app.whenReady().then(()=>{
  w.once('ready-to-show',()=>w.show())
  w.on('closed',()=>app.quit())
  ipcMain.on('profile',e=>{e.returnValue={...db,node}})
+ ipcMain.handle('comic-pick512',(event,dir)=>{
+  if(!w||w.isDestroyed()||event.sender!==w.webContents||typeof dir!=='boolean')throw Error('Invalid comic picker')
+  return dialog.showOpenDialog(w,dir?{title:'选择一本漫画的图片文件夹',properties:['openDirectory']}:{title:'选择本地漫画',properties:['openFile'],filters:[{name:'漫画文件',extensions:['zip','cbz','pdf']}]})
+ })
  ipcMain.handle('folder',(_,image)=>dialog.showOpenDialog(w,image?{properties:['openFile'],filters:[{name:'图片',extensions:['jpg','jpeg','png','webp','bmp','avif','tif','tiff']}]}:{properties:['openDirectory']}))
  ipcMain.handle('activate',async(_,id,paths)=>{
   let list=db.list.slice()

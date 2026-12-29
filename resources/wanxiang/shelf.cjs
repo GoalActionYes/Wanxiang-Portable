@@ -126,9 +126,9 @@ ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}${f
 <div class="brand"><span>${ic('book')}</span>万象藏馆</div><small class="section5">浏览</small><button data-nav="home">${ic("home")}${labels.home}<i></i></button><button id="atlasOpen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 17 5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.25"/></svg>万象图库<i></i></button><button data-nav="video">${ic("video")}${labels.video}<i></i></button><button data-nav="shelf">${ic("shelf")}${labels.shelf}<i></i></button><button id="links5">${ic("connect")}跨馆浏览</button>
 <small class="section5">我的藏馆</small><button id="projects5">${ic("project")}我的创作</button><button data-nav="heart">${ic("heart")}${labels.heart}<i></i></button><button data-nav="clock">${ic("clock")}${labels.clock}<i></i></button><button data-nav="art">${ic("art")}${labels.art}<i></i></button><button data-nav="tags">${ic("tags")}${labels.tags}<i></i></button><button data-nav="demo">${ic("demo")}${labels.demo}<i></i></button>
 <div class="spacer"></div><small class="section5">管理</small><button id="organize43">${ic("plus")}整理中心</button><button id="openInbox" title="打开漫画投放目录。每本书单独放一个文件夹，也可以放 ZIP、CBZ 或 PDF 文件。">${ic("plus")}新书投放箱</button><button id="archiveReview">归档核对</button><button id="plan5">${ic("disk")}旧库整理</button><button id="inventoryOpen" hidden>${ic("disk")}迁移预览</button><button id="bopen">${ic("clock")}备份与恢复</button><div class="disk">${ic('disk')}<div><b>素材盘 · 漫画</b><div id="drive"></div></div><button id="refresh" title="重新检查目录">${ic('sync')}</button></div>
-<footer>万象藏馆　/　5.1.1</footer></aside>
+<footer>万象藏馆　/　5.1.2</footer></aside>
 <main><header><label>${ic('search')}<input id="q" placeholder="搜索书名、目录或格式" autocomplete="off"><kbd>Ctrl K</kbd></label><button id="titleHub">识别书名</button><button id="add">${ic('plus')}添加漫画</button></header>
-<div id="scroller"><div id="discover" hidden></div><div id="bookShelf"><div id="cross42" hidden></div><div id="modes42" hidden><button data-mode42="fold">系列书架</button><button data-mode42="all">逐卷看</button><button data-mode42="author">作者</button><button data-mode42="circle">社团</button><button data-mode42="fresh">只看未读</button><button data-booktopics="all">标签选书</button></div><div class="section"><h1></h1><span id="num"></span><select id="dim" title="分类方式"><option value="group">按目录</option><option value="series">按系列</option><option value="author">按作者</option><option value="circle">按社团</option><option value="review">按书名来源</option></select><select id="group" title="选择分类"></select><select id="length" title="篇幅"></select><select id="format" title="按格式筛选"><option value="">全部格式</option><option value="images">图片目录</option><option value="archive">ZIP / CBZ</option><option value="pdf">PDF</option></select><button id="reloadFilms" hidden>刷新视频</button><select id="order"><option value="default">默认排序</option><option value="added">最近新增</option><option value="recent">最近阅读</option><option value="title">书名排序</option><option value="pages">页数最多</option></select></div>
+<div id="scroller"><div id="discover" hidden></div><div id="bookShelf"><div id="cross42" hidden></div><div id="modes42" hidden><button data-mode42="fold">系列书架</button><button data-mode42="all">逐卷看</button><button data-mode42="author">作者</button><button data-mode42="circle">社团</button><button data-mode42="fresh">只看未读</button><button data-booktopics="all">标签选书</button><button data-online512 hidden>在线书架</button></div><div class="section"><h1></h1><span id="num"></span><select id="dim" title="分类方式"><option value="group">按目录</option><option value="series">按系列</option><option value="author">按作者</option><option value="circle">按社团</option><option value="review">按书名来源</option></select><select id="group" title="选择分类"></select><select id="length" title="篇幅"></select><select id="format" title="按格式筛选"><option value="">全部格式</option><option value="images">图片目录</option><option value="archive">ZIP / CBZ</option><option value="pdf">PDF</option></select><button id="reloadFilms" hidden>刷新视频</button><select id="order"><option value="default">默认排序</option><option value="added">最近新增</option><option value="recent">最近阅读</option><option value="title">书名排序</option><option value="pages">页数最多</option></select></div>
 <div id="tabs"></div><div class="pager"></div><div id="grid"></div><div class="pager"></div><div id="credit">Pepper &amp; Carrot　·　David Revoy　·　CC BY 4.0　 /　OpenComic 随附试读作品</div></div><div id="finder" hidden></div></div></main></div>
 <div id="endcap" hidden><button id="chapterNext">下一话</button><button id="chapterList">系列目录</button><button id="endLike">看相似漫画</button></div><div id="pages" hidden><div id="deck"></div></div><div id="bar" hidden><div id="meter"></div><button id="back">${ic('prev')}书架</button><b></b><small id="link"></small><button id="prev" title="上一页">${ic('prev')}</button><input id="jump" type="number" min="1"><span id="total"></span><button id="next" title="下一页">${ic('next')}</button><button id="zoom">原图</button><button id="mode"></button><button id="pin" disabled>整本离线</button><button id="shuffleReader" title="随机换一本未读漫画 (R) · 新书只看前两页就换，仍算未读" aria-keyshortcuts="R">换一本 <kbd>R</kbd></button><button id="readTopics5" title="本书标签、同类和系列目录 (I)" aria-keyshortcuts="I">${ic("tags")}标签 · 系列</button><button id="pageTag" title="编辑当前页标签 (T)" aria-keyshortcuts="T">本页标签</button><button id="trashPage" title="当前页移入回收站 (Delete)" aria-label="当前页移入回收站" aria-keyshortcuts="Delete">删页</button><button id="done">${ic('check')}已看</button><button id="full" title="全屏 F11">${ic('screen')}</button></div>
 <div id="movie" hidden><div><button id="movieClose">返回</button><b></b><button id="openMovieExternal">用系统播放器打开</button></div><video controls preload="metadata"></video></div><div id="veil" hidden><div><div class="pend"></div><h2></h2><p></p><button id="retry">重新连接</button><button id="cancel">返回书架</button></div></div>
@@ -846,7 +846,7 @@ ui.addEventListener('click',e=>{
 })
 $('#scroller').onscroll=()=>$('#menu').hidden=true
 window.addEventListener('keydown',e=>{
- if(daily51?.open){e.stopImmediatePropagation();return}
+ if(daily51?.open){daily51.key(e);e.stopImmediatePropagation();return}
  if(simple503?.key(e)||topics5?.key(e))return
  if(plan5.visible||vault5.open||links5?.open||projects5.open||inventoryDialog.open||sortingDialog.open)return
  if(reader.removing){e.stopImmediatePropagation();e.preventDefault();return}
@@ -915,10 +915,59 @@ atlas=require('./atlas.cjs')({indexed:()=>discover?.reload(),link5:rel=>links5.s
  resume:()=>{applyLater();draw();links5?.resume()}})
 links5=require('./hub5.cjs')({ui,$,esc,books,films:()=>films,loadFilms,atlas,journey,lookup,enter,poster:(el,b)=>{movieQueue.set(el,b);void loadPosters()},thumb:b=>fs.existsSync(cover(b))?url(b):'',launchJob,refresh:()=>discover?.refresh(),ready:()=>!current&&!videoBook&&!atlas.opened})
 $('#links5').onclick=()=>links5.show()
+const online512=require('./online-shelf512.cjs')
+const onlineLookup=id=>lookup(hiddenCopies.get(id)?.id||id)
+async function chooseOnline512(dir){
+ const {filePaths}=await electronRemote.chooseComic(dir)
+ if(!filePaths?.[0])return
+ const path=filePaths[0]
+ const match=()=>{
+  const k=p.normalize(path).toLowerCase()
+  const b=[...bookmap.values()].find(x=>online512.goodLocal(x)&&p.normalize(x.folder).toLowerCase()===k)
+  if(b)return b
+  const hidden=verifiedPairs.flatMap(x=>x.books).find(x=>hiddenCopies.has(x.id)&&p.normalize(x.folder).toLowerCase()===k)
+  if(hidden)return onlineLookup(hidden.id)
+ }
+ const present=match()
+ if(present)return {book:present}
+ try{
+  const info=await online512.inspect(path,dir,wxRuntime,require('./inventory.cjs'))
+  const found=match()
+  if(found)return {book:found}
+  const book={...info,status:'unknown',addedAt:Date.now(),id:randomUUID()}
+  return {book,added:book}
+ }catch(err){
+  return {issue:err.message==='empty'?'请选直接放有漫画图片的文件夹。':err.message==='protected'?'这个位置受保护，请选择其他漫画。':'暂时无法读取所选漫画，请检查连接、路径或格式。'}
+ }
+}
+function commitOnline512(next,added){
+ const old=state.online5
+ if(protect)return false
+ if(added){
+  if(!online512.goodLocal(added)||lookup(added.id))return false
+  if(state.extra.some(x=>x.folder?.toLowerCase()===added.folder.toLowerCase()))return false
+  state.extra.push({...added})
+ }
+ state.online5=next
+ if(!save()){
+  if(old===undefined)delete state.online5
+  else state.online5=old
+  if(added)state.extra.pop()
+  return false
+ }
+ if(added){
+  const book={...added,manual:true}
+  styleTitle(book);books.push(book);bookmap.set(book.id,book)
+  finder.rebuild();studio.reset();options();draw()
+ }
+ return true
+}
 daily51=require('./daily-view51.cjs')({ui,profile:roots5,launchJob,books:shelfBooks,lookup,peek,status,
+ library:()=>state.online5,commit:commitOnline512,choose:chooseOnline512,onlineLookup,
  tags:b=>[...new Set([...(b.versions||[b.id]).flatMap(id=>{const k=lookup(id);return k?finder.tagsFor(k):[]}),...topics5.manual(b)])],
- openBook:enter,remote:addr=>electronRemote.openComicSource(addr),ready:()=>!current&&!studio.opened&&!videoBook&&!finder.busy&&!atlas.opened,
+ openBook:enter,trial:electronRemote.trial,onTrial:electronRemote.onTrial,ready:()=>!current&&!studio.opened&&!videoBook&&!finder.busy&&!atlas.opened,
  onNew:n=>{if(n&&!lookup('wx-pc-cn-'+n)){install(...installed);options();draw()}}})
+$('[data-online512]').onclick=()=>daily51.present(true)
 discover=require('./discover42.cjs')({showDaily:()=>daily51.present(),links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films:()=>films,lookup,loadFilms,openFilm:enter,visible:()=>!current&&!videoBook&&!atlas?.opened&&nav==='home'&&!query,studio})
 if(!roots5.image)$('#atlasOpen').hidden=true
 if(!roots5.image&&!roots5.video){

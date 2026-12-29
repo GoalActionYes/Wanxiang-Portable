@@ -35,10 +35,10 @@ window.addEventListener('DOMContentLoaded',()=>{
   return
  }
  process.env.WANXIANG_PROFILE=JSON.stringify({...profile,node:db.node})
- const electronRemote={openComicSource:addr=>require('electron').shell.openExternal(addr),protect5:(action,id)=>protect5(profile.id,action,id),activate5:id=>call('activate',id),onProgress5:fn=>ipc.on('protection-progress',(_,m)=>fn(m)),getCurrentWindow:()=>({reload:()=>location.reload()}),dialog:{showOpenDialog:(_,opts)=>call('folder',opts.properties.includes('openFile'))},shell:{trashItem:f=>call('trash',f),openPath:f=>call('open',f)},nativeImage:{createThumbnailFromPath:async(f,size)=>{const s=await call('poster',f,size);return {toDataURL:()=>s,isEmpty:()=>!s||s.length<32}}}}
+ const electronRemote={chooseComic:dir=>call('comic-pick512',dir),trial:req=>call('trial512',req),onTrial:fn=>ipc.on('trial-state512',(_,data)=>fn(data)),protect5:(action,id)=>protect5(profile.id,action,id),activate5:id=>call('activate',id),onProgress5:fn=>ipc.on('protection-progress',(_,m)=>fn(m)),getCurrentWindow:()=>({reload:()=>location.reload()}),dialog:{showOpenDialog:(_,opts)=>call('folder',opts.properties.includes('openFile'))},shell:{trashItem:f=>call('trash',f),openPath:f=>call('open',f)},nativeImage:{createThumbnailFromPath:async(f,size)=>{const s=await call('poster',f,size);return {toDataURL:()=>s,isEmpty:()=>!s||s.length<32}}}}
  const collator=new Intl.Collator('zh-CN',{numeric:true,sensitivity:'base'})
  try{
   require('../wanxiang/shelf.cjs')({fs,p,electronRemote,fullScreen:()=>call('full'),dom:{orderBy:(a,b)=>collator.compare(a,b)}})
-  document.title=profile.name+' · 万象藏馆 5.1.1'
+  document.title=profile.name+' · 万象藏馆 5.1.2'
  }catch(e){document.getElementById('error').textContent='启动失败，请检查解压目录或在「藏馆」菜单切换资料库。 '+e.message;console.error(e)}
 })
