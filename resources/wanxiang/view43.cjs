@@ -23,7 +23,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  </style>
  <header><h2>整理中心</h2><button data-setup>创建 / 打开收件箱</button><label><input type="checkbox" data-auto> 自动归档新投放</label><button data-close>关闭</button></header>
  <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><select aria-label="作品识别范围" data-scope46><option value="auto">游戏与动漫 · 自动</option><option value="game">仅游戏</option><option value="anime">仅动漫</option></select><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><label title="跳过较慢的 CCIP 分析，仍参考图库角色标签和本地纠正记录"><input type="checkbox" data-lite45> 轻量识别</label><button data-undo45>撤销上次学习</button><button data-stop hidden>停止检测</button><output></output></div>
- <small data-coverage46></small><div data-trial44></div><small data-help></small>
+ <label title="仅在空闲分析时补充，关闭后识别也会停用自动参考。手动纠正仍然有效。"><input type="checkbox" data-grow410> 空闲时补充作品参考</label>　<small data-coverage46></small><div data-trial44></div><small data-help></small>
  <section></section>
  <footer><button data-prev>上一页</button><span></span><button data-next>下一页</button><button data-all>选本页建议项</button><button data-none>清空</button><div class="stretch43"></div><select data-manual46 aria-label="批量指定类别"><option>游戏</option><option>动漫</option></select><input type="text" maxlength="80" placeholder="可指定作品名"><button class="hot43" data-do></button></footer>`
  ui.append(d)
@@ -164,7 +164,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   job.on('message',m=>{
    if(job!==vision)return
    if(m.coverage){
-    $('[data-coverage46]').textContent='本机参考库 · 游戏 '+m.games+' 部　动漫 '+m.anime+' 部　'+(m.roles?'已启用角色模型':'使用图库视觉特征')
+    $('[data-coverage46]').textContent='本机参考库 · 游戏 '+m.games+' 部　动漫 '+m.anime+' 部　'+(m.roles?'已启用角色模型':'使用图库视觉特征')+(m.roles&&m.added?' · 自动参考 '+m.added+' 张':'')
     return
    }
    if(m.error||m.finished){stopVision(m.error||('已识别 '+n+' / '+entries.length+(m.hits?' · 复用 '+m.hits+' 张':'')+' · 较匹配 '+strong+' · 仅供核对'));return}
@@ -236,7 +236,15 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  }
  d.oncancel=e=>{if(applying)e.preventDefault()}
  d.onclose=()=>{generation++;if(vision)stopVision("已停止");if(busy&&!applying)task?.send({action:'stop'});if(!auto.checked&&!busy){const old=task;task=null;old?.kill();rows=[];selected.clear()}}
- ui.querySelector('#organize43').onclick=()=>{$('[data-scope46]').value='auto';$('[data-manual46]').value='游戏';d.showModal();if(!busy)run('inbox')}
+ const grow=$('[data-grow410]'),pauseFile=p.join(c.data,'暂停自动参考')
+ grow.onchange=()=>{
+  try{
+   if(grow.checked)fs.rmSync(pauseFile,{force:true})
+   else fs.writeFileSync(pauseFile,'1',{flag:'wx'})
+   $('[data-coverage46]').textContent=grow.checked?'已启用，空闲分析时自动补充':'已暂停，下次识别不使用自动参考'
+  }catch{grow.checked=!fs.existsSync(pauseFile);tell('无法保存自动参考设置')}
+ }
+ ui.querySelector('#organize43').onclick=()=>{grow.checked=!fs.existsSync(pauseFile);$('[data-scope46]').value='auto';$('[data-manual46]').value='游戏';d.showModal();if(!busy)run('inbox')}
  const timer=setInterval(()=>{if(auto.checked&&!d.open&&!busy)run('auto')},60000)
  window.addEventListener('beforeunload',()=>{clearInterval(timer);vision?.kill();task?.kill()})
  return d

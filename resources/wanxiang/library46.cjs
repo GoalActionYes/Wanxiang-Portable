@@ -29,7 +29,7 @@ function install(c,rows,target=file(c)){
  }finally{db.close()}
 }
 // Never use the query path to select a work. Keys only exclude the query and stale references.
-function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite')){
+function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite'),automatic=p.join(c.data,'自动参考410.sqlite')){
  const shield=A.rules(c),extra=[],anime=[],characters=[],seen=new Set(),samples=new Map()
  const banned=new Set([...skip].map(k=>k.toLowerCase()))
  const safe=k=>!banned.has(k.toLowerCase())&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
@@ -45,6 +45,16 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
    db=new DatabaseSync(path,{readOnly:true})
    for(const x of db.prepare('select * from sample limit 2000').iterate())if(!samples.has(x.k))samples.set(x.k,{...x,roleOnly:true,supplement:path===supplement})
    db.close();db=null
+  }
+  if(automatic&&fs.existsSync(automatic)&&!fs.existsSync(p.join(c.data,'暂停自动参考'))){
+   try{
+    const corrected=new Set(require('./memory45.cjs').list(c).map(x=>x.id))
+    db=new DatabaseSync(automatic,{readOnly:true})
+    for(const x of db.prepare('select * from sample limit 384').iterate()){
+     if(!samples.has(x.k)&&!corrected.has(x.id)&&x.v?.length===512&&x.z?.length===3072)
+      samples.set(x.k,{...x,roleOnly:true,supplement:true,automatic:true})
+    }
+   }catch{}finally{db?.close();db=null}
   }
   if(!fs.existsSync(p.join(c.data,'图库索引.sqlite')))return {extra,anime,characters}
   photos=new DatabaseSync(p.join(c.data,'图库索引.sqlite'),{readOnly:true})
@@ -63,7 +73,7 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
       if(x.anime)anime.push(item)
       else extra.push(item)
      }
-     characters.push({supplement:!!x.supplement,role:x.role,work:x.work,v:x.roleOnly?null:v,z,anime:!!x.anime})
+     characters.push({automatic:!!x.automatic,supplement:!!x.supplement,role:x.role,work:x.work,v:x.roleOnly?null:v,z,anime:!!x.anime})
     }
    }
    const name=animeTitle(r.rel)

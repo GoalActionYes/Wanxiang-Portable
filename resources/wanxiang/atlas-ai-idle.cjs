@@ -44,6 +44,11 @@ async function run(permit,limit=480,pace=32){
    const allowed=async()=>start===version()&&await permit()
    if(!await roles.names(lib,people,data,start,allowed))return 23
    const cc=require('./atlas-ccip.cjs')
+   // Run at most one short reference batch per interval, sharing idle permits.
+   try{
+    const result=await require('./grow410.cjs').run(wxRuntime,lib,allowed,cc)
+    if(result!==null)return result
+   }catch{ /* Keep ordinary gallery indexing available. */ }
    const yieldCC=roles.status(people,'ccipYield')
    if(yieldCC)people.exec("delete from status where key='ccipYield'")
    // Alternate processes so that only one model ever occupies this idle worker.
