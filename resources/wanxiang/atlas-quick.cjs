@@ -2,7 +2,7 @@
 // The gallery can be rebuilt while a session is paused. Persist ordered paths,
 // never reuse a transient pic.id across worker restarts.
 const fs=require('node:fs'),p=require('node:path'),{DatabaseSync}=require('node:sqlite'),{pathToFileURL}=require('node:url')
-module.exports=function({file,data}){
+module.exports=function({file,data,allowed=()=>true}){
  const path=p.join(data,'图库快速整理.sqlite')
  let db,list=[],index=-1,session
  function open(){
@@ -59,7 +59,7 @@ module.exports=function({file,data}){
   session=state(d)
   if(!summary(session))return {finished:true}
   const opts=JSON.parse(session.settings)
-  list=d.prepare('select q.pos,g.id from queue q join gallery.pic g on g.rel=q.rel order by q.pos').all()
+  list=d.prepare('select q.pos,g.id from queue q join gallery.pic g on g.rel=q.rel order by q.pos').all().filter(r=>allowed(r.id))
   const i=list.findIndex(r=>r.pos>=session.cursor)
   index=i<0?list.length:i
   return {...write(index),settings:opts}

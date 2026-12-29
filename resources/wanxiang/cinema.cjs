@@ -86,7 +86,7 @@ module.exports=function({ui,$,data,lookup,tell,active}){
     return
    }
   }catch{}
-  if(live!==card)return
+  if(live!==card||!await require('./films.cjs').available(b)||live!==card)return
   const v=src=document.createElement('video')
   v.muted=true;v.defaultMuted=true;v.loop=true;v.playsInline=true;v.className='hover42'
   const canvas=document.createElement('canvas');canvas.width=320;canvas.height=180
@@ -121,5 +121,5 @@ module.exports=function({ui,$,data,lookup,tell,active}){
  $('#scroller').addEventListener('scroll',stop,{passive:true})
  window.addEventListener('blur',stop)
  window.addEventListener('beforeunload',()=>{stop();finish()})
- return {play,finish,stop,clock,seen,state,save,album:a=>state.sets[id(a)]}
+ return {play,finish,stop,clock,seen,state,save,flush,album:a=>state.sets[id(a)]}
 }

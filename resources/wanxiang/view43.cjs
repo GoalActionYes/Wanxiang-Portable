@@ -1,5 +1,5 @@
 'use strict'
-module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
+module.exports=({history5,ui,remote,launchJob,esc,tell,changed})=>{
  const fs=require('fs'),p=require('path'),{pathToFileURL}=require('url'),c=JSON.parse(process.env.WANXIANG_PROFILE)
  const d=document.createElement('dialog')
  d.id='wx43'
@@ -21,28 +21,28 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
  #wx43 .pick44{margin:5px 6px 0 0;font-size:12px;padding:6px 9px}#wx43 .pick44.on44{color:#101a17;background:#a0dbc6}
  #wx43 [data-trial44]{font-size:14px;line-height:1.6;color:#b9dfd1;user-select:text}
  </style>
- <header><h2>整理中心</h2><button data-setup>创建 / 打开收件箱</button><label><input type="checkbox" data-auto> 自动归档新投放</label><button data-close>关闭</button></header>
- <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="exact">检测完全重复</button><button data-job="near">检测相似图片</button><select aria-label="作品识别范围" data-scope46><option value="auto">游戏与动漫 · 自动</option><option value="game">仅游戏</option><option value="anime">仅动漫</option></select><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><label title="跳过较慢的 CCIP 分析，仍参考图库角色标签和本地纠正记录"><input type="checkbox" data-lite45> 轻量识别</label><button data-undo45>撤销上次学习</button><button data-stop hidden>停止检测</button><output></output></div>
- <label title="仅在空闲分析时补充，关闭后识别也会停用自动参考及冷门作品补充库。手动纠正仍然有效。"><input type="checkbox" data-grow410> 自动补充作品参考</label>　<small data-coverage46></small><div data-trial44></div><small data-help></small>
+ <header><h2>整理中心</h2><button data-history5>整理记录 · 撤销</button><button data-setup>创建 / 打开收件箱</button><label><input type="checkbox" data-auto> 自动归档新投放</label><button data-close>关闭</button></header>
+ <div class="tools43"><button data-job="inbox">统一收件箱</button><button data-job="pending">待清理区</button><button data-job="exact">检测完全重复</button><button data-job="near">相似图片</button><button data-job="movies">相似视频</button><button data-scan5 title="只读扫描已配置的目录，更新重复检测所用的清单">只读盘点</button><button data-reset5 hidden>恢复忽略</button></div><div class="tools43" data-vision5><select aria-label="作品识别范围" data-scope46><option value="auto">游戏与动漫 · 自动</option><option value="game">仅游戏</option><option value="anime">仅动漫</option></select><button data-look44>识别本页散图</button><button data-one44>单图试识别</button><label title="跳过较慢的 CCIP 分析，仍参考图库角色标签和本地纠正记录"><input type="checkbox" data-lite45> 轻量识别</label><button data-undo45>撤销上次学习</button></div><div class="tools43"><button data-stop hidden>停止检测</button><output></output></div>
+ <div data-learn5><label title="仅在空闲分析时补充，关闭后识别也会停用自动参考及冷门作品补充库。手动纠正仍然有效。"><input type="checkbox" data-grow410> 自动补充作品参考</label>　<small data-coverage46></small><div data-trial44></div></div><small data-help></small>
  <section></section>
  <footer><button data-prev>上一页</button><span></span><button data-next>下一页</button><button data-all>选本页建议项</button><button data-none>清空</button><div class="stretch43"></div><select data-manual46 aria-label="批量指定类别"><option>游戏</option><option>动漫</option></select><input type="text" maxlength="80" placeholder="可指定作品名"><button class="hot43" data-do></button></footer>`
  ui.append(d)
  const $=s=>d.querySelector(s),list=$('section'),status=$('output'),custom=$('[type=text]'),auto=$('[data-auto]'),apply=$('[data-do]')
  const pref=p.join(c.data,'自动整理43.json'),selected=new Set(),size=20
  const memory=require('./memory45.cjs')
- let vision
+ let movieStop=false,vision
  const trial=$('[data-trial44]')
  let task,mode='inbox',rows=[],offset=0,busy=false,applying=false,permit=new Set(),generation=0
  const fmt=n=>(n/1048576).toFixed(2)+' MB'
- try{auto.checked=JSON.parse(fs.readFileSync(pref,'utf8')).root===c.image}catch{}
+ try{auto.checked=JSON.parse(fs.readFileSync(pref,'utf8')).root===(c.image||c.video)}catch{}
  const confirmAction=msg=>window.confirm(msg)
  auto.onchange=()=>{
   if(auto.checked&&!confirmAction('仅在藏馆运行时每分钟检查一次统一收件箱。连续两次稳定的新投放将移动到真实目录，不明作品进入未分类，完全重复散文件进入待清理。不会自动删除。开启吗？'))auto.checked=false
-  try{fs.writeFileSync(pref,JSON.stringify({root:auto.checked?c.image:null}))}catch{auto.checked=false;status.textContent='无法保存选项'}
+  try{fs.writeFileSync(pref,JSON.stringify({root:auto.checked?(c.image||c.video):null}))}catch{auto.checked=false;status.textContent='无法保存选项'}
  }
  const update=()=>{
-  apply.disabled=busy||!selected.size
-  apply.textContent=(mode==='inbox'?'归档所选':'移入回收站')+' · '+selected.size
+  apply.disabled=busy||!selected.size||require('./shield5.cjs').locked(c)
+  apply.textContent=(mode==='inbox'?'归档所选':'移入回收站')+' · '+selected.size+(mode!=='inbox'&&selected.size?'　'+fmt([...selected].reduce((n,i)=>n+(rows[i]?.drop?.bytes||0),0)):'')
  }
  function lock(on){
   busy=on
@@ -51,7 +51,11 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   $('[data-stop]').hidden=!on||applying;$('[data-stop]').disabled=false
   update()
  }
- const card=(r,title,cls='')=>'<div class="pair43">'+(/\.(png|jpe?g|webp|bmp|gif|avif|mp4|webm|mov|mkv)$/i.test(r.src)&&!r.folder?'<img alt="预览" data-src="'+esc(r.src)+'">':'')+'<div><b class="'+cls+'">'+esc(title)+'</b><br>'+esc(r.src)+'<small>'+fmt(r.bytes)+'　'+esc(r.size||'')+'　'+esc(r.note||'')+'</small></div></div>'
+ const displayDir=src=>{
+  const base=[c.image,c.video,c.comic].find(x=>x&&require('./inventory.cjs').contains(x,src))
+  return base?(p.relative(base,p.dirname(src))||p.basename(base)):p.dirname(src)
+ }
+ const card=(r,title,cls='')=>'<div class="pair43">'+(/\.(png|jpe?g|webp|bmp|gif|avif|mp4|webm|mov|mkv)$/i.test(r.src)&&!r.folder?'<img alt="预览" data-src="'+esc(r.src)+'">':'')+'<div title="'+esc(r.src)+'"><b class="'+cls+'">'+esc(title)+'</b><strong>'+esc(p.basename(r.src))+'</strong><small>'+esc(displayDir(r.src))+'</small><small>'+fmt(r.bytes)+'　'+esc(r.size||'')+'　'+esc(r.note||'')+'</small></div></div>'
  const corroborated=x=>x.exact||x.high&&x.agreement&&x.references>=2
  function note45(x){
   return (x.uncertain?'游戏和动漫都有可能 · 首选 ':'')+(x.kind||'游戏')+' · '+(x.exact?'已记住这张图 · ':x.learned?'参考了纠正记录 · ':'')+(x.reason?'依据'+x.reason+' · ':'')+(x.high&&!corroborated(x)?'仅画面相近 · ':'')+(x.split&&!x.reason&&!x.learned?'人物和整体画面判断不一致 · ':'')+(x.role?'可能是 '+x.role+' · ':'')+(x.references>=2&&!x.exact?'同作品 '+x.references+' 张角色参考相近 · ':'')+(x.limited&&!x.exact?'参考较少，请核对 · ':'')+(x.closeWork&&!x.exact?'作品难区分 · ':'')
@@ -96,9 +100,18 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   custom.hidden=$('[data-manual46]').hidden=!box
   $('[data-look44]').hidden=!box
   $('[data-look44]').disabled=!rows.slice(offset,offset+size).some(r=>r.visualKey)
-  $('[data-all]').hidden=mode==='near'
+  $('[data-all]').hidden=false
+  $('[data-vision5]').hidden=$('[data-learn5]').hidden=!box||!c.image
+  $('[data-job=near]').hidden=!c.image
+  $('[data-reset5]').hidden=box
+  $('[data-all]').textContent=box?'选本页建议项':'选本页可清理项'
   for(const x of d.querySelectorAll('[data-job]'))x.classList.toggle('active43',x.dataset.job===mode)
-  $('[data-help]').textContent=box?'将散文件或完整文件夹放入「00 收件箱」，也可分投图片、视频、漫画、综合套装。以名称和目录判断作品，未知归入未分类。文件写完至少等 30 秒，再点统一收件箱刷新。自动识别会逐张判断游戏和动漫。类别接近时会同时列出两类候选，点选即可预览归档路径。确认归档时学习你指定的作品，也可单独纠正学习。':'基于最近一次迁移盘点和新归档记录。'+(mode==='near'?'仅比较静态图。优先保留像素较高的版本，点击缩略图放大，逐对勾选。':'逐字节核对图片和视频，优先保留库内原件。批选跳过带收藏、评分、已导入标签或元数据不明的库内移除项，请核对路径和自建标签。')+' 回收不会合并标签。'
+  $('[data-help]').textContent=box?'把散文件或完整文件夹放入 00 收件箱，也可以分投图片、视频、漫画或综合套装。等待写入稳定后刷新。未分类散图可看图识别，选择候选才会使用该作品归档。':''
+  if(!box)$('[data-help]').textContent=(mode==='near'?'按画面比较静态图片。点击预览可放大。':mode==='movies'?'本机抽取 5 个时间点比较画面，按时长和清晰度建议保留。未比较音轨、字幕和完整剪辑，请逐对核对。':'逐字节相同才算重复。优先保留带收藏、评分和个人标签的文件。')+' 批选会跳过带个人记录和完整套装的移除项，回收不会合并记录。'
+  if(box&&!c.image)$('[data-help]').textContent='仅接入视频目录。投放单个视频或完整视频文件夹，图片与漫画会留在原位。'
+  if(mode==='pending')$('[data-help]').textContent='仅核对「99 待清理」的重复投放。找不到仍在库里的相同文件、已忽略或文件有变动时保留原位，可在整理记录中撤销归档。'
+  if(!fs.existsSync(p.join(c.data,'迁移预览.sqlite'))&&box)$('[data-help]').textContent='首次使用，请先点「只读盘点」建立查重清单。 '+$('[data-help]').textContent
+  if(require('./shield5.cjs').locked(c))$('[data-help]').textContent='原件只读模式已开启，仅供查看。 '+$('[data-help]').textContent
   offset=Math.min(offset,Math.max(0,Math.ceil(rows.length/size)-1)*size)
   $('footer span').textContent=rows.length?(offset+1)+'–'+Math.min(offset+size,rows.length)+' / '+rows.length:'0 项'
   $('[data-prev]').disabled=!offset;$('[data-next]').disabled=offset+size>=rows.length
@@ -108,7 +121,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   }
   list.innerHTML=rows.slice(offset,offset+size).map((r,j)=>{
    const i=offset+j
-   return '<article><input type="checkbox" data-id="'+i+'" '+(selected.has(i)?'checked ':'')+(box&&!r.to?'disabled':'')+'>'+(box?card(r,r.type+' · '+(r.n||0)+' 个文件')+'<div class="pair43"><div><b class="drop43">'+esc(r.why)+'</b><br>'+esc(r.choice?p.join(c.image,'01 图库',kindOf(r),r.choice,p.basename(r.src)):r.to||'留在收件箱')+choices(r,i)+(r.twin?'<small>保留 '+esc(r.twin.src)+'</small>':'')+'</div></div>':card(r.keep,'保留 · '+r.why)+card(r.drop,'建议移除','drop43'))+'</article>'
+   return '<article><input type="checkbox" data-id="'+i+'" '+(selected.has(i)?'checked ':'')+(box&&!r.to?'disabled':'')+' aria-label="选择第 '+(i+1)+' 项">'+(box?card(r,r.type+' · '+(r.n||0)+' 个文件')+'<div class="pair43"><div><b class="drop43">'+esc(r.why)+'</b><br>'+esc(r.choice?p.join(c.image,'01 图库',kindOf(r),r.choice,p.basename(r.src)):r.to||'留在收件箱')+choices(r,i)+(r.twin?'<small>保留 '+esc(r.twin.src)+'</small>':'')+'</div></div>':card(r.keep,'保留 · '+r.why)+card(r.drop,'建议移除','drop43')+'<div class="pairAction5">'+(r.video?'<button data-compare="'+i+'">对照</button>':'')+(r.pending?'':'<button data-swap="'+i+'">对调</button>')+'<button data-ignore="'+i+'">忽略</button></div>')+'</article>'
   }).join('')||'<div class="empty43">'+(box?'收件箱暂无投放<br>首次使用请点击右上方创建收件箱':'本次没有检测到匹配项')+'</div>'
   list.scrollTop=0;update()
   ;(async()=>{for(const img of list.querySelectorAll('img')){
@@ -118,24 +131,34 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   }})()
  }
  function receive(m){
+  if(m.capture){
+   const active=task
+   const done=value=>{if(active===task&&task?.connected)task.send({action:'frame',value})}
+   if(!d.open||movieStop)return done(null)
+   require('./video-match5.cjs').capture(m.capture,()=>movieStop||!d.open||active!==task).then(done,()=>done(null))
+   return
+  }
   if(m.recycle){
    if(!applying||!permit.delete(m.recycle)){task.send({action:'receipt',error:true});return}
    const job=task
    remote.shell.trashItem(m.recycle).then(()=>job.send({action:'receipt'}),()=>job.send({action:'receipt',error:true}))
    return
   }
-  if(m.total!==undefined){status.textContent=m.step+' / '+m.total+' · 找到 '+m.found;return}
+  if(m.total!==undefined){status.textContent=m.step+' / '+m.total+' · 找到 '+m.found+(m.cached?' · 复用 '+m.cached:'');return}
   applying=false;permit.clear();lock(false)
   if(m.done){changed();if(m.auto)tell('收件箱已归档 '+m.done+' 项')}
   if(m.path){remote.shell.openPath(m.path);status.textContent='收件箱已就绪';render();return}
   if(m.error){status.textContent=m.error;selected.clear();render();return}
   mode=m.mode;rows=m.rows;offset=0;selected.clear();custom.value=''
+  if((mode==='exact'||mode==='pending')&&!m.notice)rows.forEach((r,i)=>{if(eligible(r))selected.add(i)})
   status.textContent=(m.done?'完成 '+m.done+' 项 · ':'')+'当前 '+rows.length+' 项'+(m.skipped?' · 跳过 '+m.skipped:'')+(m.failures?' · '+m.failures+' 项失败 '+m.reason:'')
+  if(m.notice)status.textContent=m.notice
   if(m.learned)status.textContent+=' · 已学习 '+m.learned+' 项'
   if(m.missed)status.textContent+=' · '+m.missed+' 项未能保存学习记录'
   if(d.open)render();else if(!auto.checked){const old=task;task=null;old?.kill();rows=[];selected.clear()}
  }
- function run(action){
+ function eligible(r){return !!r?.drop&&!r.drop.note}
+ function run(action,pos){
   if(busy)return
   if(!task){
    const job=task=launchJob('worker43.cjs')
@@ -143,11 +166,13 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
    const fail=()=>{if(task===job){task=null;rows=[];selected.clear();receive({error:'整理任务已停止，请重新检测'})}}
    job.on('error',fail);job.on('exit',fail)
   }
-  applying=action==='apply'||action==='auto'
+  movieStop=false;applying=action==='apply'||action==='auto'
   lock(true);status.textContent=applying?'正在处理…':'正在只读检测…'
-  task.send({action,ids:[...selected],kinds:Object.fromEntries([...selected].map(i=>[i,custom.value.trim()?$('[data-manual46]').value:kindOf(rows[i])])),teach:action==='apply'&&mode==='inbox'?Object.fromEntries([...selected].filter(i=>rows[i].look).map(i=>[i,rows[i].look])):{},choices:Object.fromEntries([...selected].map(i=>[i,rows[i]?.choice])),custom:custom.value.trim()})
+  task.send({action,pos,ids:[...selected],kinds:Object.fromEntries([...selected].map(i=>[i,custom.value.trim()?$('[data-manual46]').value:kindOf(rows[i])])),teach:action==='apply'&&mode==='inbox'?Object.fromEntries([...selected].filter(i=>rows[i].look).map(i=>[i,rows[i].look])):{},choices:Object.fromEntries([...selected].map(i=>[i,rows[i]?.choice])),custom:custom.value.trim()})
  }
  for(const x of d.querySelectorAll('[data-job]'))x.onclick=()=>run(x.dataset.job)
+ $('[data-history5]').onclick=()=>{if(!busy){d.close();history5()}}
+ $('[data-scan5]').onclick=()=>{if(!busy){d.close();ui.querySelector('#inventoryOpen').click()}}
  $('[data-setup]').onclick=()=>run('setup')
  function stopVision(msg){
   const job=vision;vision=null;job?.kill()
@@ -200,14 +225,29 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   const {filePaths}=await remote.dialog.showOpenDialog(null,{properties:['openFile']})
   if(filePaths?.length&&d.open)identify([{src:filePaths[0],index:0}],true)
  }
- $('[data-stop]').onclick=()=>vision?stopVision('已停止识别'):task?.send({action:'stop'})
+ $('[data-stop]').onclick=()=>{movieStop=true;vision?stopVision('已停止识别'):task?.send({action:'stop'})}
+ $('[data-reset5]').onclick=()=>{if(confirmAction('恢复所有忽略项？下次检测时会重新比较这些文件。'))run('resetIgnored')}
  $('[data-close]').onclick=()=>d.close()
  $('[data-next]').onclick=()=>{offset+=size;render()}
  $('[data-prev]').onclick=()=>{offset-=size;render()}
- $('[data-all]').onclick=()=>{for(let i=offset;i<Math.min(rows.length,offset+size);i++)if(mode==='inbox'?rows[i].to:!rows[i].near&&(!rows[i].drop.note||rows[i].pending))selected.add(i);render()}
+ $('[data-all]').onclick=()=>{for(let i=offset;i<Math.min(rows.length,offset+size);i++)if(mode==='inbox'?rows[i].to:eligible(rows[i]))selected.add(i);render()}
  $('[data-none]').onclick=()=>{selected.clear();render()}
- list.onchange=e=>{const i=+e.target.dataset.id;if(e.target.checked)selected.add(i);else selected.delete(i);update()}
+ list.onchange=e=>{if(!e.target.matches('input[data-id]'))return;const i=+e.target.dataset.id;if(e.target.checked)selected.add(i);else selected.delete(i);update()}
  list.onclick=e=>{
+  if(busy)return
+  const btn5=e.target.closest('button')
+  if(btn5?.dataset.ignore!==undefined){run('ignore',+btn5.dataset.ignore);return}
+  if(btn5?.dataset.swap!==undefined){run('swap',+btn5.dataset.swap);return}
+  if(btn5?.dataset.compare!==undefined){
+   const x=rows[+btn5.dataset.compare],a=btn5.closest('article')
+   if(a.querySelector('video')){a.querySelectorAll('video').forEach(v=>{v.pause();v.remove()});return}
+   a.querySelectorAll('.pair43').forEach((slot,i)=>{
+    const v=document.createElement('video')
+    v.controls=true;v.preload='metadata';v.muted=true;v.src=pathToFileURL((i?x.drop:x.keep).src).href
+    slot.prepend(v)
+   })
+   return
+  }
   const save=e.target.closest('[data-save45]')
   if(save){
    const i=+save.dataset.save45,r=rows[i]
@@ -230,13 +270,13 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   if(!items.length)return
   if(box&&custom.value.trim()&&items.some(r=>!['图片','视频','综合套装'].includes(r.type))){status.textContent='指定作品仅适用于图片、视频和综合套装';return}
   if(box&&custom.value.trim()&&items.some(r=>r.choice)){status.textContent='请先清空统一作品名，或取消已选画面候选';return}
-  const msg=box?'确认移动 '+items.length+' 项到实际归档目录？其中 '+items.filter(r=>r.choice).length+' 项使用你选择的画面候选。已识别图片将记住你明确指定的作品。'+(custom.value.trim()?'指定'+$('[data-manual46]').value+'作品「'+custom.value.trim()+'」':''):'确认将 '+items.length+' 个建议移除文件放入 Windows 回收站？共 '+fmt(items.reduce((s,x)=>s+x.drop.bytes,0))+'。'+(mode==='near'?'相似图片可能含独有细节。':'')+'不会合并标签、评分或收藏。'
+  const msg=box?'确认移动 '+items.length+' 项到实际归档目录？其中 '+items.filter(r=>r.choice).length+' 项使用你选择的画面候选。已识别图片将记住你明确指定的作品。'+(custom.value.trim()?'指定'+$('[data-manual46]').value+'作品「'+custom.value.trim()+'」':''):'确认将 '+items.length+' 个建议移除文件放入 Windows 回收站？共 '+fmt(items.reduce((s,x)=>s+x.drop.bytes,0))+'。'+(mode==='near'?'相似图片可能含独有细节。':mode==='movies'?'预览只比较画面和时长，请确认音轨、字幕与剪辑。':'')+'不会合并标签、评分或收藏。'
   if(!confirmAction(msg))return
   if(!box)permit=new Set(items.map(x=>x.drop.src))
   run('apply')
  }
  d.oncancel=e=>{if(applying)e.preventDefault()}
- d.onclose=()=>{generation++;if(vision)stopVision("已停止");if(busy&&!applying)task?.send({action:'stop'});if(!auto.checked&&!busy){const old=task;task=null;old?.kill();rows=[];selected.clear()}}
+ d.onclose=()=>{movieStop=true;list.querySelectorAll('video').forEach(v=>{v.pause();v.remove()});generation++;if(vision)stopVision("已停止");if(busy&&!applying)task?.send({action:'stop'});if(!auto.checked&&!busy){const old=task;task=null;old?.kill();rows=[];selected.clear()}}
  const grow=$('[data-grow410]'),pauseFile=p.join(c.data,'暂停自动参考')
  grow.onchange=()=>{
   try{
@@ -246,7 +286,7 @@ module.exports=({ui,remote,launchJob,esc,tell,changed})=>{
   }catch{grow.checked=!fs.existsSync(pauseFile);tell('无法保存自动参考设置')}
  }
  ui.querySelector('#organize43').onclick=()=>{grow.checked=!fs.existsSync(pauseFile);$('[data-scope46]').value='auto';$('[data-manual46]').value='游戏';d.showModal();if(!busy)run('inbox')}
- const timer=setInterval(()=>{if(auto.checked&&!d.open&&!busy)run('auto')},60000)
+ const timer=setInterval(()=>{if(auto.checked&&!d.open&&!ui.querySelector('dialog[open]')&&!busy&&!require('./shield5.cjs').locked(c))run('auto')},60000)
  window.addEventListener('beforeunload',()=>{clearInterval(timer);vision?.kill();task?.kill()})
  return d
 }

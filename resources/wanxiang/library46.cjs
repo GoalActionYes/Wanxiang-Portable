@@ -9,7 +9,7 @@ const aliases=new Map([
 function title(name){return aliases.get(name.trim().toLowerCase())||name.trim()}
 function animeTitle(k){
  const a=k.split(p.sep)
- if(a[0]==='01 图库')a.shift()
+ if(['01 图库','04 综合套装'].includes(a[0]))a.shift()
  if(a[0]!=='动漫'||a.length<3||!a[1]||a[1].length>80||/^(?:未分类|散图|其他|图片|杂图|\d+)$/.test(a[1]))return ''
  return title(a[1])
 }
@@ -29,8 +29,8 @@ function install(c,rows,target=file(c)){
  }finally{db.close()}
 }
 // Never use the query path to select a work. Keys only exclude the query and stale references.
-function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite'),automatic=p.join(c.data,'自动参考410.sqlite'),expanded=p.join(c.data,'作品参考411.sqlite'),diverse=p.join(c.data,'角色补充413.sqlite')){
- const shield=A.rules(c),extra=[],anime=[],characters=[],seen=new Set(),samples=new Map()
+function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c.data,'作品参考48.sqlite'),supplement=p.join(c.data,'作品参考49.sqlite'),automatic=p.join(c.data,'自动参考410.sqlite'),expanded=p.join(c.data,'作品参考411.sqlite'),diverse=p.join(c.data,'角色补充413.sqlite'),enriched=p.join(c.data,'作品增强5.sqlite')){
+ const shield=A.rules(c),extra=[],anime=[],characters=[],context=[],seen=new Set(),samples=new Map()
  const banned=new Set([...skip].map(k=>k.toLowerCase()))
  const safe=k=>!banned.has(k.toLowerCase())&&!M.project.test(k)&&!shield.some(f=>A.contains(f,p.join(c.image,k)))
  let db,photos,features
@@ -46,26 +46,28 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
    for(const x of db.prepare('select * from sample limit 2000').iterate())if(!samples.has(x.k))samples.set(x.k,{...x,roleOnly:true,supplement:path===supplement})
    db.close();db=null
   }
-  for(const bank of [automatic,expanded,diverse]){
+  for(const bank of [automatic,expanded,diverse,enriched]){
    if(!bank||!fs.existsSync(bank)||fs.existsSync(p.join(c.data,'暂停自动参考')))continue
    try{
     const feedback=require('./memory45.cjs').list(c)
     const corrected=new Set(feedback.map(x=>x.id)),pixels=new Set(feedback.map(x=>x.v))
     db=new DatabaseSync(bank,{readOnly:true})
-    for(const x of db.prepare('select * from sample limit 384').iterate()){
+    for(const x of db.prepare('select * from sample limit ?').iterate(bank===enriched?2400:384)){
      if(!samples.has(x.k)&&!corrected.has(x.id)&&x.v?.length===512&&!pixels.has(Buffer.from(x.v).toString("base64"))&&x.z?.length===3072)
-      samples.set(x.k,{...x,roleOnly:true,supplement:true,automatic:true})
+      samples.set(x.k,{...x,roleOnly:true,supplement:true,automatic:true,context:bank===enriched})
     }
    }catch{}finally{db?.close();db=null}
   }
-  if(!fs.existsSync(p.join(c.data,'图库索引.sqlite')))return {extra,anime,characters}
+  if(!fs.existsSync(p.join(c.data,'图库索引.sqlite')))return {extra,anime,characters,context}
   photos=new DatabaseSync(p.join(c.data,'图库索引.sqlite'),{readOnly:true})
   features=new DatabaseSync(p.join(c.data,'图库视觉-v1.sqlite'),{readOnly:true})
   const lookup=features.prepare('select v from features where k=? and stamp=?')
+  const aliases=require('./rebind5.cjs').aliases(c)
   const used=new Map()
   const times=JSON.stringify([...samples.values()].map(x=>+x.stamp))
   for(const r of photos.prepare("select rel,at from pic where instr(rel,'动漫\\')>0 or at in (select value from json_each(?))").iterate(times)){
-   const x=samples.size?samples.get(hash(r.rel)):null
+   const current=hash(r.rel)
+   const x=samples.size?samples.get(current)||samples.get(aliases.get(current)):null
    if(x&&String(r.at)===x.stamp&&safe(r.rel)){
     const v=W.decode(x.v),z=F.unpack(x.z)
     if(allow(v,null)&&allow(null,z)){
@@ -75,7 +77,8 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
       if(x.anime)anime.push(item)
       else extra.push(item)
      }
-     characters.push({automatic:!!x.automatic,supplement:!!x.supplement,role:x.role,work:x.work,v:x.roleOnly?null:v,z,anime:!!x.anime})
+     if(x.context)context.push({work:x.work,anime:!!x.anime,z,automatic:true})
+     else characters.push({automatic:!!x.automatic,supplement:!!x.supplement,role:x.role,work:x.work,v:x.roleOnly?null:v,z,anime:!!x.anime})
     }
    }
    const name=animeTitle(r.rel)
@@ -90,6 +93,6 @@ function load(c,skip=new Set(),allow=()=>true,source=file(c),additional=p.join(c
    anime.push({name,k:r.rel,v})
   }
  }finally{db?.close();photos?.close();features?.close()}
- return {extra,anime,characters}
+ return {extra,anime,characters,context}
 }
 module.exports={load,install,file,title,animeTitle,hash}

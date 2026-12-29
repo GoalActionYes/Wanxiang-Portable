@@ -1,6 +1,6 @@
 'use strict'
 const fs=require('fs'),p=require('path')
-module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,resume,choose,recycleShell,journey}){
+module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,resume,choose,recycleShell,journey,link5,indexed}){
  const file=p.join(data,'图库索引.sqlite'),likes=p.join(data,'图库收藏.json')
  const pane=document.createElement('section')
  pane.id='atlas';pane.hidden=true
@@ -39,7 +39,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  <footer><button id="atTagCancel">取消</button><button id="atTagRemove">移除标签</button><button id="atTagSave">添加标签</button></footer>
  </dialog>
  <dialog id="atBin" aria-labelledby="atBinTitle"><h2 id="atBinTitle"></h2><p></p><pre></pre><div><button id="atCancel" autofocus>取消</button><button id="atAccept" disabled>移入回收站</button></div></dialog>
- <div id="atView" hidden><div id="atPhoto"><img alt=""></div><div id="atHead"><button data-act="exit">${ic('prev')} 返回图库</button><b></b><span></span><button data-act="similar">相似图片</button><button data-act="zoom">放大</button><button data-act="like">${ic('heart')} 收藏</button><button data-act="full">全屏 F11</button></div><button class="atSide" data-act="prev" aria-label="上一张">${ic('prev')}</button><button class="atSide" data-act="next" aria-label="下一张">${ic('next')}</button>
+ <div id="atView" hidden><div id="atPhoto"><img alt=""></div><div id="atHead"><button data-act="exit">${ic('prev')} 返回图库</button><b></b><span></span><button id="atLinks5" title="作品、人物和作者">关联</button><button data-act="similar">相似图片</button><button data-act="zoom">放大</button><button data-act="like">${ic('heart')} 收藏</button><button data-act="full">全屏 F11</button></div><button class="atSide" data-act="prev" aria-label="上一张">${ic('prev')}</button><button class="atSide" data-act="next" aria-label="下一张">${ic('next')}</button>
  <div id="atError" hidden>暂时无法读取大图，请检查 素材盘连接。<button data-act="retry">重试</button></div><div id="atFoot"><section id="atActions"><button id="atPairHere">双图对比</button><button id="atStartHere">从这张整理</button><section id="atStars" aria-label="图片评分"></section><button id="atSkip" title="保留原评分，跳到下一张" hidden>跳过 →</button><button id="atRemove" title="移入 Windows 回收站 · Delete">移入回收站</button></section><section id="atRole" hidden></section><div></div><span></span></div></div>`
 
  const entry=$('#atlasOpen'),scroll=$('#atScroll'),wall=$('#atWall'),viewer=$('#atView'),photo=$('#atPhoto'),large=$('#atPhoto img'),search=$('#atSearch')
@@ -495,7 +495,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  tagDialog.oncancel=e=>{if(tagSaving)e.preventDefault()}
  tagRemove.onclick=()=>writeTags('remove')
  tagSave.onclick=()=>writeTags(tagRows.length?'add':'create')
- let album='',work='',single=false,covers=new Map(),jumpRel='',returnY=null,oldScroll=0,groupY=null
+ let linkScope=null,viaLinks=false,album='',work='',single=false,covers=new Map(),jumpRel='',returnY=null,oldScroll=0,groupY=null
  const grouping=$('#atGroup42'),singles=$('#atSingle42'),exit=$('#atExit42'),resumePic=$('#atResume42')
  function resetFolder(){
   album='';work='';jumpRel='';returnY=null;groupY=null
@@ -523,7 +523,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   exit.hidden=!album&&!work;exit.textContent=album?'← '+p.basename(album):'× '+work.split('|')[0]
   exit.title=album||work
   resumePic.hidden=!album||!journey.album(album)||!!q
-  send({kind:'query',seq:++seq,...params,favs:liked?[...fav]:null,ranked,q,album,work,grouped,jumpRel})
+  send({kind:'query',seq:++seq,...params,favs:liked?[...fav]:null,ranked,q,album,work,grouped,jumpRel,linkScope})
  }
  function receive(m){
   if(m.editedTags){tagsSaved(m);return}
@@ -567,7 +567,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
     anchor=null;render()
    }
    if(returnY!=null){scroll.scrollTop=returnY;returnY=null;render()}
-   if(jumpRel){const pos=ids.indexOf(m.target);jumpRel='';if(pos>=0)show(pos);else tell('原图片不在当前结果中')}
+   if(jumpRel){const pos=ids.indexOf(m.target);jumpRel='';if(pos>=0)show(pos);else if(viaLinks){close();tell('图库索引已更新，请重新选择图片')}else tell('原图片不在当前结果中')}
    if(afterTrash){const next=ids.indexOf(afterTrash);afterTrash=null;if(next>=0)show(next)}
    return
   }
@@ -713,7 +713,9 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   send({kind:'show',id,token})
   timeout=setTimeout(()=>{$('#atError').hidden=false},12000)
  }
+ $('#atLinks5').onclick=()=>{const r=info.get(current());if(r?.rel)link5(r.rel);else tell('请等图片载入后再试')}
  function closePic(){
+  if(viaLinks&&!quickBusy&&!quick){viaLinks=false;close();return}
   if(idx<0||quickBusy)return
   const paused=quick
   if(paused){quick=null;quickUI()}
@@ -739,9 +741,10 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  function sync(){
   if(builder||idx>=0||tidy.busy||quickBusy)return
   const task=builder=launchJob('atlas-index.cjs')
-  const done=t=>{builder=null;$('#atSync').disabled=false;message(t)}
+  const done=t=>{builder=null;$('#atSync').disabled=false;message(t);if(!fs.existsSync(file))entry.querySelector('i').textContent='待刷新'}
   $('#atSync').disabled=true;message('正在核对目录…')
   task.on('message',m=>{
+   if(m.built||m.failure)require("./reply5.cjs").acknowledge(task)
    if(builder!==task)return
    if(m.progress)message(m.progress)
    if(m.built){
@@ -752,6 +755,8 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
      try{
       fs.renameSync(temp,file)
       done('图库已同步');discard()
+      entry.querySelector('i').textContent=fmt(m.built.stats.count)
+      indexed?.()
      }catch{done('同步未完成，保留原索引')}
      if(!pane.hidden)start()
     }
@@ -778,7 +783,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   if(pane.hidden)return
   if(tidy.busy||quickBusy)return
   if(duo.active)duo.close()
-  tidy.clear();afterTrash=null;closePic();leaveAI();killAI();pane.hidden=true;stop();discard()
+  viaLinks=false;linkScope=null;tidy.clear();afterTrash=null;closePic();leaveAI();killAI();pane.hidden=true;stop();discard()
   $('#home').classList.remove('showAtlas');entry.classList.remove('selected');resume()
  }
  function key(e){
@@ -884,7 +889,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  $('#atSimilar').onclick=async()=>{try{const file=await choose();if(file)askAI({file})}catch{tell('无法打开参考图')}}
  $('#atLeave').onclick=()=>{leaveAI();search.value='';query()}
 
- entry.onclick=open
+ entry.onclick=()=>{viaLinks=false;$('#atHead [data-act=exit]').innerHTML=ic('prev')+' 返回图库';open()}
  pane.addEventListener('click',e=>{
   e.stopPropagation()
   const el=e.target.closest('button')
@@ -937,6 +942,8 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  $('#atClear').onclick=reset;$('#atSync').onclick=sync
  window.addEventListener('beforeunload',()=>{killAI();stop();if(builder)builder.kill()})
  return {key,close,sync,go(m){
+  viaLinks=!!m.returnLink;linkScope=m.scope||null
+  $('#atHead [data-act=exit]').innerHTML=ic('prev')+(viaLinks?' 返回关联':' 返回图库')
   resetFolder();liked=false;leaveAI();filters.clear();search.value=m.q||''
   $('#atMode').value=$('#atSrc').value='';$('#atSort').value='recent'
   work=m.work||'';album=m.album||'';jumpRel=m.rel||'';single=!!jumpRel&&!album

@@ -21,6 +21,7 @@ function open(){
 function reader(){
  const lib=new DatabaseSync(file,{readOnly:true})
  lib.exec('pragma busy_timeout=1500;pragma cache_size=-3500')
+ require('./shield5.cjs').mask(lib,JSON.parse(process.env.WANXIANG_PROFILE))
  if(fs.existsSync(home))lib.prepare('attach database ? as ai').run(home)
  return lib
 }

@@ -189,11 +189,11 @@ if(require.main===module){
  const auto=require('./auto-groups.cjs'),data=wxRuntime.data
  const state=auto.readState(data),v=stamp(source)+(state.id?'@'+state.id:'')
  if(!wxRuntime.online('comic'))throw Error('offline')
- if(process.argv[2]===v&&wxRuntime.legacy){process.send({unchanged:true});return}
+ if(process.argv[2]===v&&wxRuntime.legacy){require('./reply5.cjs').reply({unchanged:true});return}
  if(process.argv[2]!=='manual'&&state.id){
   try{
    const cached=JSON.parse(fs.readFileSync(p.join(data,'漫画索引.json'),'utf8'))
-   if(cached.v===v&&cached.books?.length&&cached.tags?.v===v&&fs.existsSync(p.join(data,'素材索引.json'))){process.send({catalog:cached,published:true});return}
+   if(cached.v===v&&cached.books?.length&&cached.tags?.v===v&&fs.existsSync(p.join(data,'素材索引.json'))){require('./reply5.cjs').reply({catalog:cached,published:true});return}
   }catch{}
  }
  const prev=previous(data,JSON.parse(fs.readFileSync(p.join(wxRuntime.assets,'library.json'),'utf8')))
@@ -206,6 +206,6 @@ if(require.main===module){
  guard(state.id===auto.readState(data).id,'busy')
  fs.renameSync(temp,dest)
  delete result.gallery
- process.send({catalog:result})
- }catch(e){process.send({error:e.code||(['identity','busy','empty','duplicate'].includes(e.message)?e.message:'scan')})}
+ require('./reply5.cjs').reply({catalog:result})
+ }catch(e){require('./reply5.cjs').reply({error:e.code||(['identity','busy','empty','duplicate'].includes(e.message)?e.message:'scan')})}
 }

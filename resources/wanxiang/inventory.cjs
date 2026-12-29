@@ -10,28 +10,38 @@ const ignored=/^(?:\.bf|\$recycle.bin|system volume information|\.git|\.svn|node
 const movie=/\.(mp4|webm|m4v|mov|mkv|avi|wmv|flv|mpg|mpeg|ts|m2ts)$/i
 const picture=/\.(png|jpe?g|webp|gif|bmp|avif|tiff?|heic|heif|jxl|original|psd|ico|jfif|apng|jpe|jif|pjpeg)$/i
 const ruleFile=c=>p.join(c.data,'只读项目.json')
-function rules(c){
+function priorRules(c){
  try{
   const a=JSON.parse(fs.readFileSync(ruleFile(c),'utf8'))
   if(Array.isArray(a)&&a.every(x=>typeof x==='string'&&p.isAbsolute(x)))return a
  }catch(e){if(e.code==='ENOENT')return []}
  throw Error('只读项目配置异常，已停止操作')
 }
+function rules(c){return [...new Set([...priorRules(c),...require('./shield5.cjs').records(c).map(x=>x.dir)])]}
 function protect(c,path){
  const target=p.resolve(path)
  if(!roots(c).some(r=>contains(r.path,target)))throw Error('请选择当前资料库内的项目文件夹')
  if(!fs.lstatSync(target).isDirectory()||key(fs.realpathSync.native(target))!==key(target))throw Error('不支持链接目录')
- const a=rules(c)
- if(!a.some(x=>contains(x,target))){
+ const a=priorRules(c)
+ if(!rules(c).some(x=>contains(x,target))){
   const tmp=ruleFile(c)+'.'+randomUUID()
   fs.writeFileSync(tmp,JSON.stringify([...a,target],null,2),{flag:'wx',flush:true})
   fs.renameSync(tmp,ruleFile(c))
  }
 }
 function checkTrash(c,file){
+ require('./shield5.cjs').writable(c)
  const list=rules(c)
  if(list.some(x=>contains(x,file)||contains(file,x)))throw Error('只读项目受保护')
- if(list.length&&key(fs.realpathSync.native(file))!==key(file))throw Error('不允许通过链接删除')
+ if(!p.isAbsolute(file)||!picture.test(file)&&!movie.test(file)||p.relative(p.parse(file).root,file).includes(':'))throw Error('只允许回收本馆媒体文件')
+ const root=roots(c).filter(x=>contains(x.path,file)).sort((a,b)=>b.path.length-a.path.length)[0]
+ if(!root||contains(c.data,file)||ignored.test(p.basename(file)))throw Error('不在允许范围内')
+ const zone=p.relative(root.path,file).split(p.sep)[0]
+ if(/^(?:mine|laserflip|小说图片|云端|.*项目|.*工程)/i.test(zone)&&zone!==p.basename(file))throw Error('疑似创作目录，已取消回收')
+ const st=fs.lstatSync(file)
+ if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||key(fs.realpathSync.native(file))!==key(file))throw Error('不允许通过链接删除')
+ if(String(st.dev)!==root.dev||String(fs.statSync(root.path).dev)!==root.dev)throw Error('磁盘身份变化，已取消回收')
+ if(p.relative(root.path,file).split(p.sep).some(n=>ignored.test(n)))throw Error('系统或项目目录受保护')
 }
 function openDB(c){
  const {DatabaseSync}=require("node:sqlite")
@@ -100,7 +110,7 @@ async function scan(c,progress=()=>{},signal=()=>false){
     const stat=fs.lstatSync(f,{bigint:true})
     if(!stat.isFile())throw Error('文件类型变化')
     const k=key(f),rel=p.relative(top,f),zone=dir===top?'根目录':rel.split(p.sep)[0]
-    const kind=comic?'漫画':movie.test(f)?'视频':picture.test(f)?'图片':'附件'
+    const kind=comic||img&&['漫画','03 漫画'].includes(zone)?'漫画':movie.test(f)?'视频':picture.test(f)?'图片':'附件'
     const [plan,dest]=route(kind,zone,rel,protectDir)
     const oldid=comic?(books.get(k)||books.get(dk)||''):kind==='视频'?'film-'+createHash('sha256').update(k).digest('hex').slice(0,24):img?rel:''
     const stamp=[stat.dev,stat.ino,stat.birthtimeNs,stat.mtimeNs,stat.size].join(':')

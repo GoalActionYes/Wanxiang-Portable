@@ -1,5 +1,6 @@
 'use strict'
-module.exports=({ui,remote,win})=>{
+module.exports=({ui,remote,win,changed=()=>{}})=>{
+ let touched=false
  const c=JSON.parse(process.env.WANXIANG_PROFILE),a=require('./inventory.cjs')
  const d=document.createElement('dialog')
  d.id='wxLedger'
@@ -62,14 +63,14 @@ module.exports=({ui,remote,win})=>{
   sub.on('error',fail);sub.on('exit',fail)
   request()
  }
- d.onclose=end;window.addEventListener('beforeunload',end)
+ d.onclose=()=>{end();if(touched)changed()};window.addEventListener('beforeunload',end)
  $('[data-close]').onclick=()=>d.close()
  $('[data-scan]').onclick=()=>request(busy?'stop':'scan')
  $('[data-shield]').onclick=async()=>{
   try{
    const chosen=(await remote.dialog.showOpenDialog(win,{properties:['openDirectory']})).filePaths[0]
    if(!chosen||!d.open)return
-   a.protect(c,chosen);request()
+   a.protect(c,chosen);touched=true;request()
   }catch(e){status.textContent=e.message}
  }
  kind.onchange=plan.onchange=$('[data-find]').onclick=$('[data-refresh]').onclick=()=>request()

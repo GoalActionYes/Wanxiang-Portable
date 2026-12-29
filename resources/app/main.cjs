@@ -1,6 +1,6 @@
 'use strict'
 const {app,BrowserWindow,ipcMain,dialog,shell,nativeImage,Menu}=require('electron')
-const p=require('path'),fs=require('fs'),{randomUUID}=require('crypto'),{spawnSync}=require('child_process')
+const p=require('path'),fs=require('fs'),{randomUUID}=require('crypto'),{spawnSync,spawn}=require('child_process')
 const home=p.join(process.env.LOCALAPPDATA||app.getPath('appData'),'Wanxiang4')
 fs.mkdirSync(home,{recursive:true})
 app.setPath('userData',home)
@@ -69,6 +69,30 @@ app.whenReady().then(()=>{
   const profile=list.find(x=>x.id===id)
   if(!profile||!fs.existsSync(p.join(profile.data,'馆藏元数据.sqlite')))throw Error('数据目录不可用，原记录已保留')
   save({active:id,list});setup=false;load()
+ })
+ let protecting=false
+ ipcMain.handle('protect5',async(e,profileId,action,id)=>{
+  const profile=db.list.find(x=>x.id===profileId)
+  if(!profile||!['create','verify','list','recover'].includes(action))throw Error('请选择藏馆')
+  if(protecting)throw Error('请等待当前保护操作结束')
+  protecting=true
+  try{
+   const result=await new Promise((ok,no)=>{
+    const job=spawn(node,['--no-warnings',p.join(__dirname,'../wanxiang/vault5.cjs')],{env:{...process.env,WANXIANG_PROFILE:JSON.stringify(profile)},windowsHide:true,stdio:['ignore','ignore','ignore','ipc']})
+    job.once('error',()=>no(Error('无法启动保护服务')))
+    job.once('exit',()=>no(Error('保护服务停止，原馆未改动')))
+    job.on('message',m=>{
+     if(m.progress){if(!e.sender.isDestroyed())e.sender.send('protection-progress',m.progress);return}
+     if(job.connected)job.disconnect()
+     if(m.error)no(Error(m.error));else ok(m.result)
+    })
+    job.send({action,id})
+   })
+   if(action!=='recover')return result
+   if(!result?.recovered||!/^[a-f0-9-]{36}$/.test(result.id)||result.data!==p.join(p.dirname(profile.data),result.id)||result.sourceProfile!==profileId||!fs.existsSync(p.join(result.data,'馆藏元数据.sqlite')))throw Error('恢复路径未通过校验')
+   save({...db,list:[...db.list,result]})
+   return {name:result.name,id:result.id}
+  }finally{protecting=false}
  })
  ipcMain.handle('full',()=>w.setFullScreen(!w.isFullScreen()))
  ipcMain.handle('trash',(_,f)=>{

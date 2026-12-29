@@ -5,7 +5,7 @@ const path=c=>p.join(c.data,'自动参考410.sqlite')
 const enabled=c=>!fs.existsSync(p.join(c.data,'暂停自动参考'))
 function identify(rel){
  const a=rel.split(p.sep)
- if(a[0]==='01 图库')a.shift()
+ if(['01 图库','04 综合套装'].includes(a[0]))a.shift()
  if(a.length<3||a.includes('..')||p.isAbsolute(rel)||!/\.(png|jpe?g|webp)$/i.test(rel))return
  if(a[0]==='动漫'){
   const work=L.animeTitle(rel)
@@ -35,7 +35,7 @@ async function plan(c,lib,db,feedback,limit,permit){
  for(const x of feedback)if(x.guess&&x.work!==x.guess)group(x.work,+(x.kind==='动漫')).miss++
  const prior=new Map(db.prepare('select k,stamp,z,v from sample').all().map(r=>[r.k,r]))
  const bad=new Set(db.prepare('select k from retry where until>?').all(Date.now()).map(r=>r.k))
- const q=lib.prepare("select p.rel,p.at from pic p join ai.features f on f.k=p.rel and f.stamp=cast(p.at as text) where (p.rel like '游戏\\%' or p.rel like '动漫\\%' or p.rel like '01 图库\\%') and length(f.v)=512 order by p.at desc")
+ const q=lib.prepare("select p.rel,p.at from pic p join ai.features f on f.k=p.rel and f.stamp=cast(p.at as text) where (p.rel like '游戏\\%' or p.rel like '动漫\\%' or p.rel like '04 综合套装\\%' or p.rel like '01 图库\\%') and length(f.v)=512 order by p.at desc")
  let count=0
  for(const x of q.iterate()){
   if(++count%512===0&&!await permit())return null

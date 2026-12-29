@@ -26,7 +26,7 @@ process.once('message',async payload=>{
   const canRead=!payload.lite&&T.available()
   const catalog=new Map([...parts.refs.map(r=>[r.name,'游戏']),...[...parts.titles].map(t=>[t,'动漫'])])
   const key=require('crypto').createHash('sha256').update(JSON.stringify([...catalog].sort())).digest('hex')
-  const extra=[...parts.games.unlabelled,...parts.games.characters,...parts.animation.characters]
+  const extra=[...parts.games.unlabelled,...parts.games.characters,...parts.animation.characters,...parts.context]
    .filter(x=>x.automatic&&(payload.scope==='anime'?x.anime:payload.scope==='game'?!x.anime:true))
   send({coverage:true,canRead,scene:!payload.lite,added:extra.length,expandedTitles:new Set(extra.map(x=>x.work)).size,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
   let count=0

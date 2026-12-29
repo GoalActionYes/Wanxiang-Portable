@@ -7,6 +7,8 @@ process.on('disconnect',()=>process.exit())
 const db=new DatabaseSync(file,{readOnly:true})
 db.exec('pragma cache_size=-5000;pragma temp_store=memory')
 const stats=JSON.parse(db.prepare('select body from meta').get().body)
+const shield5=require('./shield5.cjs').mask(db,wxRuntime)
+if(shield5)stats.count=db.prepare('select count(*) n from pic').get().n
 const sources=db.prepare('select src,count(*) n from pic group by src order by n desc').all()
 const tags=db.prepare('select * from tag order by n desc').all()
 const people=require('./atlas-roles.cjs').library(db,data,tags)
@@ -47,7 +49,7 @@ function referenceShelf(){
 }
 let shelf=referenceShelf()
 const pick=db.prepare('select id,rel,src,w,h,fid,at,fmt,thumb,labels,parents from pic where id=?')
-const quick=require('./atlas-quick.cjs')({file,data})
+const quick=require('./atlas-quick.cjs')({file,data,allowed:id=>!shield5||!!pick.get(id)})
 const picture=new Map()
 const ratings=require('./atlas-ratings.cjs')(db,data)
 let labelQuery
@@ -90,7 +92,7 @@ try{
 }catch{cache=null}
 let sharp,pending=[],busy=0,large=null,reading=false,all,serial=0,wrote=0
 const inflight=new Set()
-try{all={layout:Buffer.from(db.prepare('select bytes from initialGrid').get().bytes).toString('base64'),count:stats.count}}catch{}
+if(!shield5)try{all={layout:Buffer.from(db.prepare('select bytes from initialGrid').get().bytes).toString('base64'),count:stats.count}}catch{}
 // Only materialize AI tags on demand. Invalidate the in-memory lists on AI updates.
 let vision,revision
 function visualIndex(){
@@ -118,7 +120,7 @@ let packs,groupedAll
 function albums(){
  if(packs)return packs
  const groups=new Map(),byId=new Map()
- const cached=p.join(data,'图库分组42.json'),st=fs.statSync(file),version=st.size+'-'+st.mtimeMs
+ const cached=p.join(data,'图库分组42.json'),st=fs.statSync(file),version=st.size+'-'+st.mtimeMs+shield5
  try{
   const saved=JSON.parse(fs.readFileSync(cached,'utf8'))
   if(saved.version===version){
@@ -143,6 +145,10 @@ function albums(){
 function search(m){
  serial=m.seq;pending=[]
  const args=[],conditions=[]
+ if(m.linkScope){
+  conditions.push('id in (select value from json_each(?))')
+  args.push(JSON.stringify(m.linkScope.stamp===stats.at?m.linkScope.ids:[]))
+ }
  const useAI=!!m.q&&visuals()
  const field=useAI?"coalesce((select t from ai.features where k=pic.rel and stamp=cast(pic.at as text)),'')":"''"
  const parts=[],ids=[...new Set(m.tagIds|| (m.tag?[+m.tag]:[]))]

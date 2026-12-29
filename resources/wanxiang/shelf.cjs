@@ -1,5 +1,6 @@
 'use strict'
 const wxRuntime=require('./runtime.cjs')
+const roots5=JSON.parse(process.env.WANXIANG_PROFILE)
 module.exports=({config,dom,reading,fs,p,electronRemote,fullScreen,active})=>{
 const {spawn}=require('child_process'), {pathToFileURL}=require('url'), {randomUUID}=require('crypto')
 const recycleShell=require('./main-trash.cjs')(electronRemote)
@@ -24,7 +25,7 @@ try{
 }
 const catalogFile=p.join(data,'漫画索引.json'),stock=JSON.parse(fs.readFileSync(p.join(wxRuntime.assets,'library.json'),'utf8'))
 const {decorate}=require('./names.cjs'),{readingState,sizes,lengthOf,createPicks}=require('./picks.cjs')
-let atlas,studio,discover,journey,folded=true,hiddenCopies=new Map()
+let atlas,studio,discover,journey,links5,folded=true,hiddenCopies=new Map()
 const editions=require('./editions.cjs'),verifiedPairs=wxRuntime.json('editions.json')
 const resolvePage=(id,name,n)=>editions.remap(hiddenCopies,id,name,n)
 const legacy=new Map(stock.filter(b=>!b.demo&&b.type!=='video'&&b.status!=='unknown').map(b=>[b.id,b.status]))
@@ -64,12 +65,18 @@ function install(input,v,tags){
  installed=[input,v,tags]
  if(tags?.v===v&&tags.pictures)pictureSource=tags
  const map=new Map()
+ const gate=require('./inventory.cjs')
+ let guarded
+ try{guarded=gate.rules(wxRuntime)}catch{guarded=null}
+ const blocked=f=>!guarded||guarded.some(x=>gate.contains(x,f))
  for(const item of input){
   const b={...item}
+  if(!b.demo&&blocked(b.folder))continue
   if(b.demo)b.folder=p.join(wxRuntime.assets,'demo',b.folder)
   map.set(p.normalize(b.folder).toLowerCase(),b)
  }
  for(const item of state.extra){
+  if(blocked(item.folder))continue
   const key=p.normalize(item.folder).toLowerCase(),auto=map.get(key)
   if(item.addedAt&&auto)auto.addedAt=Math.min(auto.addedAt||Infinity,item.addedAt)
   if(!auto)map.set(key,{...item,manual:true})
@@ -102,18 +109,20 @@ let toastTimer
 function tell(t){$('#toast').textContent=t;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3200)}
 const marks={done:'已看',ongoing:'未看完',unknown:'没看过'}
 const peek=viewState.peek
+icons.project='M3 6h7l2 3h9v11H3z M9 15l2 2 5-5'
+icons.connect='M8 12h8 M10 7H7a5 5 0 0 0 0 10h3 M14 7h3a5 5 0 1 1 0 10h-3'
 icons.home='M3 10l9-7 9 7v11h-7v-7h-4v7H3z'
-const labels={home:'探索首页',shelf:'漫画馆',art:'素材浏览',tags:'标签找图',clock:'最近阅读',heart:'我的收藏',video:'万象影厅',demo:'离线试读'}
+const labels={home:'探索首页',shelf:'漫画馆',art:'漫画素材',tags:'漫画标签',clock:'最近阅读',heart:'我的收藏',video:'万象影厅',demo:'离线试读'}
 let filter='all',nav='home',query='',sort='default',current=null,group='',format='',pageNum=1,lastPage=1
 let drive=null,refreshing=false,sourceHint='',videoBook=null
 const pageSize=72
 icons.art='M3 3h18v18H3z M3 16l6-6 5 5 3-3 4 4 M15 7h1';icons.tags='M3 4h9l9 9-8 8-10-10z M8 8h.1';icons.video='M3 5h13v14H3z M16 10l6-4v12l-6-4z'
-ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout42.css'),'utf8')}</style>
+ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout42.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout5.css'),'utf8')}</style>
 <div id="home"><aside>
-<div class="brand"><span>${ic('book')}</span>万象藏馆</div><small>我的藏馆</small><button id="atlasOpen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 17 5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.25"/></svg>万象图库<i></i></button>
-${Object.entries(labels).map(([k,v])=>`<button data-nav="${k}">${ic(k)}${v}<i></i></button>`).join('')}
-<div class="spacer"></div><button id="organize43">${ic("plus")}整理中心</button><button id="openInbox" title="打开漫画投放目录。每本书单独放一个文件夹，也可以放 ZIP、CBZ 或 PDF 文件。">${ic("plus")}新书投放箱</button><button id="archiveReview">归档核对</button><button id="inventoryOpen">${ic("disk")}迁移预览</button><button id="bopen">${ic("clock")}备份与恢复</button><div class="disk">${ic('disk')}<div><b>素材盘 · 漫画</b><div id="drive"></div></div><button id="refresh" title="重新检查目录">${ic('sync')}</button></div>
-<footer>万象藏馆　/　4.13.0</footer></aside>
+<div class="brand"><span>${ic('book')}</span>万象藏馆</div><small class="section5">浏览</small><button data-nav="home">${ic("home")}${labels.home}<i></i></button><button id="atlasOpen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 17 5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.25"/></svg>万象图库<i></i></button><button data-nav="video">${ic("video")}${labels.video}<i></i></button><button data-nav="shelf">${ic("shelf")}${labels.shelf}<i></i></button><button id="links5">${ic("connect")}跨馆浏览</button>
+<small class="section5">我的藏馆</small><button id="projects5">${ic("project")}我的创作</button><button data-nav="heart">${ic("heart")}${labels.heart}<i></i></button><button data-nav="clock">${ic("clock")}${labels.clock}<i></i></button><button data-nav="art">${ic("art")}${labels.art}<i></i></button><button data-nav="tags">${ic("tags")}${labels.tags}<i></i></button><button data-nav="demo">${ic("demo")}${labels.demo}<i></i></button>
+<div class="spacer"></div><small class="section5">管理</small><button id="organize43">${ic("plus")}整理中心</button><button id="openInbox" title="打开漫画投放目录。每本书单独放一个文件夹，也可以放 ZIP、CBZ 或 PDF 文件。">${ic("plus")}新书投放箱</button><button id="archiveReview">归档核对</button><button id="plan5">${ic("disk")}旧库整理</button><button id="inventoryOpen" hidden>${ic("disk")}迁移预览</button><button id="bopen">${ic("clock")}备份与恢复</button><div class="disk">${ic('disk')}<div><b>素材盘 · 漫画</b><div id="drive"></div></div><button id="refresh" title="重新检查目录">${ic('sync')}</button></div>
+<footer>万象藏馆　/　5.0.0</footer></aside>
 <main><header><label>${ic('search')}<input id="q" placeholder="搜索书名、目录或格式" autocomplete="off"><kbd>Ctrl K</kbd></label><button id="titleHub">识别书名</button><button id="add">${ic('plus')}添加漫画</button></header>
 <div id="scroller"><div id="discover" hidden></div><div id="bookShelf"><div id="cross42" hidden></div><div id="modes42" hidden><button data-mode42="fold">系列书架</button><button data-mode42="all">逐卷看</button><button data-mode42="author">作者</button><button data-mode42="circle">社团</button><button data-mode42="fresh">只看未读</button></div><div class="section"><h1></h1><span id="num"></span><select id="dim" title="分类方式"><option value="group">按目录</option><option value="series">按系列</option><option value="author">按作者</option><option value="circle">按社团</option><option value="review">按书名来源</option></select><select id="group" title="选择分类"></select><select id="length" title="篇幅"></select><select id="format" title="按格式筛选"><option value="">全部格式</option><option value="images">图片目录</option><option value="archive">ZIP / CBZ</option><option value="pdf">PDF</option></select><button id="reloadFilms" hidden>刷新视频</button><select id="order"><option value="default">默认排序</option><option value="added">最近新增</option><option value="recent">最近阅读</option><option value="title">书名排序</option><option value="pages">页数最多</option></select></div>
 <div id="tabs"></div><div class="pager"></div><div id="grid"></div><div class="pager"></div><div id="credit">Pepper &amp; Carrot　·　David Revoy　·　CC BY 4.0　 /　OpenComic 随附试读作品</div></div><div id="finder" hidden></div></div></main></div>
@@ -126,17 +135,19 @@ async function loadFilms(force=false){
  if(filmBusy||!force&&Date.now()-filmStamp<60000)return
  filmBusy=true
  try{
-  films=await new Promise((resolve,reject)=>{
+  const result=await new Promise((resolve,reject)=>{
    const child=launchJob('media42.cjs',['--films42'])
    const t=setTimeout(()=>{child.kill();reject(Error('offline'))},30000)
-   child.on('error',reject);child.on('exit',()=>{clearTimeout(t);reject(Error('exit'))})
-   child.once('message',m=>m.films?resolve(new Map(m.films.map(x=>[x.id,x]))):reject(Error('offline')))
+   child.on('error',reject);child.on('close',()=>{clearTimeout(t);reject(Error('exit'))})
+   child.once('message',m=>{clearTimeout(t);require('./reply5.cjs').acknowledge(child);m.films?resolve(m):reject(Error('offline'))})
   })
-  filmIssue=false
+  filmIssue=!!result.offline
+  films=new Map(result.films.map(x=>[x.id,x]))
  }
  catch{filmIssue=true}
  finally{
-  filmBusy=false;filmStamp=Date.now()
+  if(!roots5.comic){drive=!filmIssue;sourceHint=filmIssue?'离线目录':'已连接';driveText()}
+  filmBusy=false;filmStamp=Date.now();links5?.updated();$('[data-nav=video] i').textContent=films.size.toLocaleString('zh-CN')
   if(nav==='video'||nav==='heart'||nav==='home'&&query)draw()
   else discover?.refresh()
  }
@@ -186,7 +197,7 @@ function driveText(){
  const d=$('#drive')
  d.textContent=refreshing?'正在检查…':drive==null?'正在检查…':drive?sourceHint||'已连接':'等待连接'
  d.className=drive?'online':''
- $('#refresh').title='从 素材盘刷新书架，保留标签和阅读进度'
+ $('#refresh').title=roots5.comic?'刷新本地书架，保留标签和阅读进度':'重新核对目录'
  $('#refresh').disabled=refreshing
 }
 const picks=createPicks({peek,count,status})
@@ -284,8 +295,9 @@ function showPicks(change){
  ${taste.length?row('taste','为你推荐',taste,chosen.list.length,'根据阅读、收藏与相似作品挑选',''):''}
  ${row('fresh','没看过',one,total,'按阅读记录自动筛选',size==='all'?'暂时没有未读漫画。':'试试其他篇幅。')}
  ${two.length?row('random','随机推荐',two,total,'从没看过的书里随机挑选',''):''}`
+ if(!roots5.comic&&!shelfBooks().length)home.innerHTML='<div id="journey42"></div>'
  watchCovers(false)
- discover.render({taste,resume,one,additions,why,poster:el=>{const b=lookup(el.dataset.open);if(b){movieQueue.set(el,b);void loadPosters()}}})
+ discover.render({taste,resume,one,additions,why,prepareBook:el=>watcher.observe(el),poster:el=>{const b=lookup(el.dataset.open);if(b){movieQueue.set(el,b);void loadPosters()}}})
 }
 let resizeDelay
 new ResizeObserver(()=>{clearTimeout(resizeDelay);resizeDelay=setTimeout(()=>{if(!current&&!$('#discover').hidden&&cols!==columns())draw()},120)}).observe($('#discover'))
@@ -409,8 +421,8 @@ function draw(){
  $('#menu').hidden=true;document.title='万象藏馆'
  for(const x of all('aside [data-nav]')){let k=x.dataset.nav;x.classList.toggle('selected',k===nav);x.querySelector('i').textContent=k==='home'?'':k==='art'?[...bookmap.values()].filter(b=>!b.demo).reduce((n,b)=>n+(!b.type?(b.n||0):0),0).toLocaleString('zh-CN'):k==='tags'?finder.size:(k==='video'||k==='heart'?[...books,...films.values()]:books).filter(b=>match(b,k)).length}
  driveText()
- const finding=nav==='tags'||nav==='art';titleHub.hidden=finding;if(!finding)showStats()
- const home=nav==='home'&&!query;$('#discover').hidden=!home;$('#bookShelf').hidden=finding||home;if(!home)$('#discover').replaceChildren();$('#finder').hidden=!finding;$('#add').hidden=finding
+ const finding=nav==='tags'||nav==='art';titleHub.hidden=finding||(!roots5.comic&&!shelfBooks().length);if(!finding)showStats()
+ const home=nav==='home'&&!query;$('#discover').hidden=!home;$('#bookShelf').hidden=finding||home;if(!home)$('#discover').replaceChildren();$('#finder').hidden=!finding;$('#add').hidden=finding||!roots5.comic
  $('#q').placeholder=nav==='video'?'搜索视频名、文件夹或格式':finding?'搜索标签、文件名或书名':nav==='home'?'搜索图片、视频、漫画、人物和作品':'搜书名、原名、系列、标签或输入「作者：名字」'
  if(finding){watcher.disconnect();wanted.clear();stopThumbs();finder.draw(query);return}
  finder.pause()
@@ -434,7 +446,7 @@ function draw(){
  if(sort==='title'||nav==='video')pool.sort((a,b)=>a.title.localeCompare(b.title,'zh',{numeric:true}))
  const fold=nav==='shelf'&&folded&&!query&&filter==='all'&&!group&&!format&&lengthFilter==='all'&&dimension==='group'
  if(fold)pool=bundle(pool)
- $('#num').textContent=pool.length+(fold?' 项':(nav==='video'?' 个'+(filmIssue?' · 视频目录未连接':filmBusy?' · 读取中':''):nav==='heart'?' 项':' 本'))
+ $('#num').textContent=pool.length+(fold?' 项':(nav==='video'?' 个'+(filmIssue?(films.size?' · 离线目录，播放需连接磁盘':' · 视频目录未连接'):filmBusy?' · 读取中':''):nav==='heart'?' 项':' 本'))
  $('#order').hidden=nav==='video'
  $('#credit').hidden=nav!=='demo'
  lastPage=Math.max(1,Math.ceil(pool.length/pageSize));pageNum=Math.max(1,Math.min(pageNum,lastPage))
@@ -453,7 +465,7 @@ function draw(){
   ${im?`<img src="${url(b)}" loading="lazy">`:''}<span class="tag ${s}">${tag}</span>
   ${playback||m.page?`<div class="progress" style="width:${playback?100*playback.at/playback.duration:pc}%"></div>`:''}</button>
   <button class="fav ${m.fav?'on':''}" data-fav="${b.id}" title="收藏">${ic('heart')}</button>
-  <div class="caption"><button data-open="${b.id}" title="${hint}">${title}</button>${movie?'':`<button data-more="${b.id}" title="阅读状态与来源">${ic('more')}</button>`}</div>
+  <div class="caption"><button data-open="${b.id}" title="${hint}">${title}</button>${movie?`<button data-link5="v${b.id}" title="馆藏关联">${ic('connect')}</button>`:`<button data-more="${b.id}" title="阅读状态与来源">${ic('more')}</button>`}</div>
     ${series?'<button class="vol42" data-episodes="'+b.id+'">'+(studio.part(series.rows[0])?.num>1?'从第 '+studio.part(series.rows[0]).num+' 卷起 · ':'全部 ')+series.rows.length+' 卷　›</button>':''}${byline(b,!!series)}<div class="meta" title="${hint}">${movie?'视频':(m.page?m.page+' / ':'')+(count(b)?(m.resuming?m.count:count(b))+' 页':b.kind)}　·　${!b.demo&&drive===false&&/^[a-z]:/i.test(b.folder)?'等待连接':esc(nav==='clock'&&m.time?lastRead(m.time):movie?b.where||b.fmt:context(b)||b.fmt)}${s==='partial'?'　'+b.done+' 页已标':''}</div></div>`
  }).join('')||`<div class="empty">${ic(nav==='heart'?'heart':'book')}<p>${nav==='video'?(filmBusy?'正在读取本地视频…':filmIssue?'请检查 素材盘连接':'没有匹配的视频'):query||filter!=='all'||group||format?'没有匹配的漫画':nav==='clock'?'读过的漫画会出现在这里':'点击封面上的爱心收藏漫画'}</p><button data-nav="shelf">回到书架</button></div>`
  watchCovers()
@@ -472,7 +484,7 @@ function stopThumbs(){
  if(worker){try{worker.kill()}catch{}}
 }
 function pump(){
- if(!JSON.parse(process.env.WANXIANG_PROFILE).comic){drive=true;sourceHint='未选漫画目录';driveText();return}
+ if(!roots5.comic)return
  if(atlas?.opened)return
  if(studio?.opened||current||videoBook||nav==='tags'||nav==='art'||pending||!wanted.size)return
  let b
@@ -496,8 +508,9 @@ function pump(){
     failed.add(msg.id)
     if(msg.error==='EIO'||msg.error==='ENODEV'){drive=false;driveText()}
    }else if(book){
-    const el=$('.cover[data-open="'+msg.id+'"]')
-    if(el&&!el.querySelector('img')){const img=new Image();img.src=url(book);el.append(img)}
+    for(const el of all('.cover[data-open="'+msg.id+'"],[data-art5][data-open="'+msg.id+'"]')){
+     if(!el.querySelector('img')){const img=new Image();img.src=url(book);el.append(img)}
+    }
    }
    setTimeout(pump,30)
   })
@@ -524,7 +537,8 @@ async function loadPosters(){
    movieQueue.delete(el)
    if(!el.isConnected||current||videoBook||atlas?.opened)continue
    let src=posters.get(b.id)
-   if(!src)try{
+   if(!src&&!b.offline)try{
+    if(!await require('./films.cjs').available(b))continue
     const thumb=await electronRemote.nativeImage.createThumbnailFromPath(b.folder,{width:336,height:210})
     if(!thumb.isEmpty())src=thumb.toDataURL()
     if(src){posters.set(b.id,src);if(posters.size>80)posters.delete(posters.keys().next().value)}
@@ -550,6 +564,11 @@ function watchCovers(){
  pump()
 }
 function syncCatalog(force=false){
+ if(!roots5.comic){
+  if(force&&roots5.image)atlas?.sync()
+  if(force||!filmStamp||filmIssue)void loadFilms(force||filmIssue)
+  return
+ }
  if(atlas?.opened)return
  if(studio?.opened||refreshing||current||videoBook||finder.busy)return
  refreshing=true;driveText()
@@ -571,7 +590,7 @@ function syncCatalog(force=false){
    }catch{sourceHint='索引保存失败';if(force)tell('无法保存新索引，保留上次结果')}
   }else if(msg.unchanged){drive=true;sourceHint='已连接';if(!before)failed.clear()}
   else{
-   const busy=['busy','identity','scan','SQLITE_BUSY','ERR_SQLITE_ERROR'].includes(msg.error)
+   const busy=['busy','identity','closed','scan','SQLITE_BUSY','ERR_SQLITE_ERROR'].includes(msg.error)
    drive=busy?true:false;sourceHint=busy?'同步暂缓':''
    if(force)tell(busy?'本地索引暂不可用，保留上次结果':'素材盘暂不可用，保留原书架')
   }
@@ -579,7 +598,7 @@ function syncCatalog(force=false){
   if(!current&&!videoBook&&(msg.catalog||drive!==before||force)){options();draw()}
  }
  const watch=setTimeout(()=>{try{proc.kill()}catch{}finish({error:'timeout'})},60000)
- proc.once('message',finish);proc.once('error',()=>finish());proc.once('exit',()=>finish())
+ proc.once('message',finish);proc.once('error',()=>finish());proc.once('close',()=>finish({error:'closed'}))
 }
 $('#reloadFilms').onclick=()=>{void loadFilms(true);draw()}
 $('#openMovieExternal').onclick=async()=>{
@@ -589,7 +608,12 @@ $('#openMovieExternal').onclick=async()=>{
   await require('./films.cjs').external(videoBook,electronRemote.shell)
  }catch{tell('未能打开视频，请检查原文件连接和系统默认播放器')}
 }
-function showMovie(b){
+let openingFilm5=0
+async function showMovie(b){
+ const op=++openingFilm5
+ const ok=await require('./films.cjs').available(b)
+ if(op!==openingFilm5||current||videoBook||atlas?.opened)return
+ if(!ok){tell('视频文件暂不可用。连接原磁盘后刷新影厅，播放进度已保留。');links5?.resume();return}
  journey.play(b)
  videoBook=b;stopThumbs();$('#movie').hidden=false
  $('#movie b').textContent=b.title
@@ -601,7 +625,7 @@ function showMovie(b){
 function hideMovie(){
  journey.finish()
  const el=$('#movie video');el.pause();el.onerror=null;el.removeAttribute('src');el.load()
- $('#movie').hidden=true;videoBook=null;applyLater();draw()
+ $('#movie').hidden=true;videoBook=null;applyLater();draw();links5?.resume()
 }
 function applyLater(){if(delayed){install(delayed.books,delayed.v,delayed.tags);delayed=null;options()}}
 function redraw(){
@@ -647,7 +671,9 @@ function showBackups(){
  }catch{$('#bmsg').textContent='无法读取备份目录'}
  $('#bclose').focus()
 }
-$('#bopen').onclick=()=>{$('#bmsg').textContent='';backups.flush();showBackups()}
+const vault5=require('./vault-view5.cjs')({ui,$,esc,remote:electronRemote,flush:()=>{backups.flush();journey?.flush()},legacy:()=>{$('#bmsg').textContent='';backups.flush();showBackups()},changeLock:on=>{
+ $('#bopen').classList.toggle('locked5',on);$('#bopen').title=on?'已开启原件只读模式':'管理保护点和原件只读模式'
+}})
 $('#bclose').onclick=()=>{backupBox.hidden=true;$('#bopen').focus()}
 $('#bsave').onclick=()=>{try{backups.snapshot('手动备份',true);showBackups();$('#bmsg').textContent='已备份到本机'}catch{$('#bmsg').textContent='保存失败，已有备份保留'}}
 try{backups.snapshot('启动时备份')}catch{tell('自动备份未完成，原有数据已保留')}
@@ -710,7 +736,7 @@ function enter(b,target,explicit=false){if(!b)return;journey.stop();if(!explicit
 function back(){
  reader.back();trial=null;$('#endcap').hidden=true;current=null;protectInbox();studio.invalidate();applyLater()
  $('#bar').hidden=true;$('#veil').hidden=true;$('#home').hidden=false
- draw();refreshAfterRemoval()
+ draw();refreshAfterRemoval();links5?.resume()
 }
 function turn(d){reader.turn(d)}
 function mark(b,k){
@@ -720,8 +746,11 @@ function mark(b,k){
 }
 let typing;$('#q').oninput=e=>{query=e.target.value.trim();if(nav==='home'&&!query){filter='all';lengthFilter='all';group=format='';dimension='group';options()}finder.first();clearTimeout(typing);if(nav==='art'||(nav==='home'&&query))typing=setTimeout(()=>{if(nav==='art'||nav==='home')redraw()},160);else redraw()}
 $('#order').onchange=e=>{sort=e.target.value;redraw()}
-const sortingDialog=require('./view43.cjs')({ui,remote:electronRemote,launchJob,esc,tell,changed:()=>{filmStamp=0;atlas?.sync();if(nav==='video')void loadFilms(true)}})
-const inventoryDialog=require('./inventory-view.cjs')({ui,remote:electronRemote,win})
+const plan5=require('./plan-view5.cjs')({ui,$,esc,launchJob,flush:()=>{backups.flush();journey?.flush()},changed:()=>win.reload()})
+const sortingDialog=require('./view43.cjs')({history5:()=>plan5.open('history'),ui,remote:electronRemote,launchJob,esc,tell,changed:()=>{filmStamp=0;atlas?.sync();if(nav==='video')void loadFilms(true)}})
+const updateProjects=()=>{journey?.save();win.reload()}
+const projects5=require('./projects-view5.cjs')({ui,$,remote:electronRemote,win,launchJob,esc,changed:updateProjects})
+const inventoryDialog=require('./inventory-view.cjs')({ui,remote:electronRemote,win,changed:updateProjects})
 const protectInbox=require('./inbox-view.cjs')({data,ui,button:$('#archiveReview'),tell,current:()=>current})
 $('#openInbox').onclick=async()=>{
  try{
@@ -790,10 +819,12 @@ ui.addEventListener('click',e=>{
  if(d.fav){let m=info(lookup(d.fav));m.fav=!m.fav;if(m.fav)m.dismissed=false;studio.invalidate();save();draw()}
  if(d.mark)mark(lookup(d.id),d.mark)
  if(d.dismiss&&lookup(d.dismiss)?.manual){bookmap.delete(d.dismiss);finder.rebuild();state.extra=state.extra.filter(b=>b.id!==d.dismiss);books.splice(books.findIndex(b=>b.id===d.dismiss),1);save();studio.reset();options();draw()}
+ if(d.link5){links5.show('','',{id:d.link5});return}
  if(d.more){
   const b=lookup(d.more)
   menu.innerHTML=`<small>${esc(sourceLine(b))}</small>`+Object.entries(marks).filter(([k])=>k==='ongoing'||k==='done').map(([k,v])=>`<button data-mark="${k}" data-id="${b.id}">${v}${status(b)===k?ic('check'):''}</button>`).join('')+(!b.demo&&!b.manual?`<button data-mark="inherit" data-id="${b.id}">恢复历史状态</button>`:"")+(b.manual?`<button data-dismiss="${b.id}">仅移出书架</button>`:'')
   if(!b.demo)menu.innerHTML='<button data-sample="'+b.id+'">沉浸预览</button><button data-near="'+b.id+'">相似漫画</button>'+(studio.has(b)?'<button data-episodes="'+b.id+'">系列目录</button>':'')+'<button data-hidebook="'+b.id+'">'+(peek(b).dismissed?'恢复推荐':'不感兴趣')+'</button>'+menu.innerHTML
+  if(!b.demo)menu.innerHTML='<button data-link5="b'+b.id+'">馆藏关联</button>'+menu.innerHTML
   if(b.independent)menu.innerHTML='<button data-hub="apart">已拆开 · 管理</button>'+menu.innerHTML
   if(b.versions||b.connections)menu.innerHTML='<button data-variants="'+b.id+'">'+(b.versions?'选择版本 · '+b.versions.length:'关联收录')+'</button>'+menu.innerHTML
   if(!b.demo&&b.type!=='video')menu.innerHTML+='<button data-rename="'+b.id+'">编辑书名与作者</button>'
@@ -805,7 +836,7 @@ ui.addEventListener('click',e=>{
 })
 $('#scroller').onscroll=()=>$('#menu').hidden=true
 window.addEventListener('keydown',e=>{
- if(inventoryDialog.open||sortingDialog.open)return
+ if(plan5.visible||vault5.open||links5?.open||projects5.open||inventoryDialog.open||sortingDialog.open)return
  if(reader.removing){e.stopImmediatePropagation();e.preventDefault();return}
  if(atlas?.key(e))return
  if(studio.key(e))return
@@ -860,13 +891,28 @@ setInterval(()=>syncCatalog(false),120000)
 setInterval(()=>{if(drive===false)syncCatalog(false)},30000)
 window.addEventListener('beforeunload',()=>{finder.leave();finder.pause();stopThumbs();if(ioJob)try{ioJob.kill()}catch{}})
 journey=require('./cinema.cjs')({ui,$,data,lookup,tell,active:()=>!current&&!videoBook&&!atlas?.opened&&nav==='video'})
-atlas=require('./atlas.cjs')({journey,recycleShell,choose:async()=>{
+atlas=require('./atlas.cjs')({indexed:()=>discover?.reload(),link5:rel=>links5.show('','',{rel}),journey,recycleShell,choose:async()=>{
  const result=await electronRemote.dialog.showOpenDialog(win,{title:'选择本地参考图片',properties:['openFile'],filters:[{name:'图片',extensions:['jpg','jpeg','webp','png','gif','bmp','avif','tiff']}]})
  return result.filePaths[0]
 },ui,$,all,ic,esc,tell,launchJob,data,fullScreen,
  pause:()=>{journey.stop();clearTimeout(typing);finder.leave();finder.pause();stopThumbs();$('#menu').hidden=true},
- resume:()=>{applyLater();draw()}})
-discover=require('./discover42.cjs')({$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films:()=>films,lookup,loadFilms,openFilm:enter,visible:()=>!current&&!videoBook&&!atlas?.opened&&nav==='home'&&!query,studio})
+ resume:()=>{applyLater();draw();links5?.resume()}})
+links5=require('./hub5.cjs')({ui,$,esc,books,films:()=>films,loadFilms,atlas,journey,lookup,enter,poster:(el,b)=>{movieQueue.set(el,b);void loadPosters()},thumb:b=>fs.existsSync(cover(b))?url(b):'',launchJob,refresh:()=>discover?.refresh(),ready:()=>!current&&!videoBook&&!atlas.opened})
+$('#links5').onclick=()=>links5.show()
+discover=require('./discover42.cjs')({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films:()=>films,lookup,loadFilms,openFilm:enter,visible:()=>!current&&!videoBook&&!atlas?.opened&&nav==='home'&&!query,studio})
+if(!roots5.image)$('#atlasOpen').hidden=true
+if(!roots5.image&&!roots5.video){
+ $('#organize43').hidden=true;$('#plan5').hidden=true;$('[data-nav=video]').hidden=true
+}
+if(!roots5.comic){
+ $('#openInbox').hidden=true;$('#archiveReview').hidden=true
+ for(const cat of ['shelf','clock','art','tags','demo'])$('aside [data-nav='+cat+']').hidden=true
+ $('aside .disk b').textContent=roots5.image?'图片与视频':'视频目录'
+}
+if(roots5.image&&!fs.existsSync(p.join(data,'图库索引.sqlite'))){
+ $('#atlasOpen i').textContent='索引中'
+ setTimeout(()=>{if(!fs.existsSync(p.join(data,'图库索引.sqlite')))atlas.sync()},950)
+}
 options();draw();if(wxRuntime.legacy&&books.length){drive=wxRuntime.online('comic');driveText();setTimeout(()=>syncCatalog(false),30000)}else syncCatalog(false)
 if(protect)tell('书架文件读取异常，已暂停保存，原记录未被覆盖')
 }

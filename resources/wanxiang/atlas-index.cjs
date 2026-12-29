@@ -13,11 +13,13 @@ function native(){
 }
 async function walk(progress,check=async()=>{}){
  const result=[];let steps=0
+ const A=require('./inventory.cjs'),rules=A.rules(wxRuntime),hidden=f=>rules.some(r=>A.contains(r,f))
  async function visit(d){
+  if(hidden(p.join(root,d)))return
   if(++steps%24===0)await check()
   const files=[],kids=[]
   for(const e of await fs.promises.readdir(p.join(root,d),{withFileTypes:true})){
-   if(e.isSymbolicLink()||!d&&['00 收件箱','99 待清理'].includes(e.name))continue
+   if(e.isSymbolicLink()||!d&&['00 收件箱','99 待清理','漫画','03 漫画'].includes(e.name))continue
    if(e.isDirectory()){if(!['.bf','$recycle.bin','system volume information'].includes(lower(e.name))&&p.join(root,d,e.name)!==wxRuntime.comic)kids.push(e.name)}
    else if(e.isFile()&&formats.test(e.name))files.push(e.name)
   }
@@ -34,7 +36,10 @@ async function build(input,progress=report){
  const start=Date.now(),before=version()
  const src=new DatabaseSync(pathToFileURL(source).href+'?mode=ro&immutable=1',{readOnly:true})
  if(!src.prepare("select 1 from folders where pid=0 and name='漫画' and is_recycle=0").get())throw Error('identity')
+ const rules=require('./inventory.cjs').rules(wxRuntime)
  const list=input||await walk(progress)
+ const concealed=rules.filter(r=>require('./shield5.cjs').touched(r,root))
+ const blocked=d=>concealed.length&&concealed.some(r=>require('./inventory.cjs').contains(r,p.join(root,d)))
  const dirs=new Map([...src.prepare('select id,pid,name from folders where is_recycle=0').iterate()].map(r=>[r.id,r]))
  const tags=new Map([...src.prepare('select id,pid,name from tags').iterate()].map(r=>[r.id,r]))
  function path(table,id,sep){
@@ -46,7 +51,7 @@ async function build(input,progress=report){
  for(const [id] of dirs)paths.set(lower(path(dirs,id,'\\')),id)
  const all=new Map(),byDir=new Map(),byFile=new Map()
  for(const [d,names] of list){
-  if(['00 收件箱','99 待清理'].includes(d.split(p.sep)[0]))continue
+  if(['00 收件箱','99 待清理','漫画','03 漫画'].includes(d.split(p.sep)[0])||blocked(d))continue
   const id=paths.get(lower(d))??(!d?0:null)
   const nameset=new Map()
   if(id!==null)byDir.set(id,nameset)
@@ -54,6 +59,16 @@ async function build(input,progress=report){
    const rel=p.join(d,name),x={rel,src:d.split('\\')[0]||'根目录',ids:[],pid:id,fmt:name.slice(name.lastIndexOf('.')+1).toUpperCase()}
    all.set(lower(rel),x);nameset.set(lower(name),x)
   }
+ }
+ // Keep existing protected records for reattachment without reopening any project.
+ if(concealed.length&&fs.existsSync(file)){
+  const retained=new DatabaseSync(file,{readOnly:true})
+  try{
+   for(const x of retained.prepare('select rel,src,fid,w,h,at,fmt,thumb,labels,parents from pic').iterate()){
+    if(!blocked(x.rel))continue
+    all.set(lower(x.rel),{...x,retained:true,ids:String(x.labels||'').split(',').filter(Boolean).map(Number)})
+   }
+  }finally{retained.close()}
  }
  progress({progress:'匹配本地标签'})
  // Walk metadata once, never read each original just to enumerate the collection.
@@ -89,7 +104,7 @@ async function build(input,progress=report){
  const uses=new Map()
  for(const x of all.values()){
   
-  if(!x.w||!x.h||!x.fid||x.fmt==='ORIGINAL'){
+  if(!x.retained&&(!x.w||!x.h||!x.fid||x.fmt==='ORIGINAL')){
    const prev=!x.fid&&known?.get(x.rel)
    if(prev&&prev.w&&prev.h)Object.assign(x,prev)
    else{
@@ -114,7 +129,7 @@ async function build(input,progress=report){
   }
   const id=++stats.count
   if(x.fid)stats.linked++
-  const parent=labels.get(x.pid)||[],tagIds=[...new Set([...x.ids,...parent])]
+  const parent=x.retained?String(x.parents||'').split(',').filter(Boolean).map(Number):labels.get(x.pid)||[],tagIds=[...new Set([...x.ids,...parent])]
   if(x.ids.length)stats.tagged++
   if(parent.length)stats.folder++
   stats.links+=x.ids.length
@@ -140,11 +155,12 @@ async function build(input,progress=report){
  out.exec('create index added on pic(at desc,id desc);create index folder on pic(src,at desc,id desc);create index bytag on link(tid,pid);create unique index location on pic(rel);commit')
  if(out.prepare('pragma quick_check').get().quick_check!=='ok')throw Error('bad')
  }finally{out.close();old?.close()}
- if(!wxRuntime.online('image')||version()!==before)throw Error('changed')
+ if(!wxRuntime.online('image')||version()!==before||JSON.stringify(rules)!==JSON.stringify(require('./inventory.cjs').rules(wxRuntime)))throw Error('changed')
  return {tmp,stats}
 }
 module.exports={root,data,file,build,native,formats,walk}
 if(require.main===module){
  process.on('disconnect',()=>process.exit())
- build().then(r=>{report({built:r});process.disconnect()}).catch(()=>{try{fs.unlinkSync(file+'.stage-'+process.pid)}catch{}report({failure:true});process.disconnect()})
+ const send=require('./reply5.cjs').reply
+ build().then(r=>send({built:r})).catch(()=>{try{fs.unlinkSync(file+'.stage-'+process.pid)}catch{}send({failure:true})})
 }

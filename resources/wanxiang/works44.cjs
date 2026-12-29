@@ -19,14 +19,18 @@ function reference(c,exclude=new Set()){
  const refs=[],guard=A.rules(c)
  try{
   const seen=new Set()
-  for(const {k,v} of db.prepare("select k,v from features where k like '游戏\\%' or k like '01 图库\\游戏\\%'").iterate()){
+  for(const {k,v} of db.prepare("select k,v from features where k like '游戏\\%' or k like '04 综合套装\\游戏\\%' or k like '01 图库\\游戏\\%'").iterate()){
    if(exclude.has(k)||v.length!==512)continue
    const parts=k.split(p.sep)
-   if(parts[0]==='01 图库')parts.shift()
+   const assigned=['01 图库','04 综合套装'].includes(parts[0])
+   if(assigned)parts.shift()
    if(parts.length<3||parts[0]!=='游戏'||parts.includes('..'))continue
    const root=p.join(c.image,k)
    if(guard.some(r=>A.contains(r,root)))continue
-   const sub=M.classify(parts[1],['sample.jpg'],'',true)[1]
+   if(M.project.test(k))continue
+   const E=require('./entities5.cjs')
+   // A manually organised work in a V5 folder may have a title outside the alias list.
+   const sub=assigned&&E.safe(parts[1])?p.join('游戏',E.canonical(parts[1])):M.classify(parts[1],['sample.jpg'],'',true)[1]
    if(!sub.startsWith('游戏'+p.sep))continue
    const key=Buffer.from(v).toString('base64')
    if(seen.has(key))continue

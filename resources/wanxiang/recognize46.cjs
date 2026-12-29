@@ -14,7 +14,8 @@ function prepare(c,skip,allow=()=>true,refs=W.reference(c,skip),pack=L.load(c,sk
  const count=new Map()
  for(const x of pack.anime)count.set(x.name,(count.get(x.name)||0)+1)
  const titles=new Set([...count].filter(([,n])=>n>=4).map(([name])=>name))
- return {sceneWeights:require('./scene412.cjs').weights(c),refs,games,animation,anime:pack.anime.filter(x=>titles.has(x.name)),titles}
+ const context=(pack.context||[]).filter(x=>scope==='auto'||(x.anime?scope==='anime':scope==='game'))
+ return {context,sceneWeights:require('./scene412.cjs').weights(c),refs,games,animation,anime:pack.anime.filter(x=>titles.has(x.name)),titles}
 }
 function build(parts,personal=[],scope='auto'){
  const {refs,games,animation,anime,titles}=parts
@@ -26,7 +27,8 @@ function build(parts,personal=[],scope='auto'){
  const show=canAnime&&scope!=='game'?F.build(anime,animation,personal.filter(animeRow)):null
  if(!game&&!show)throw Error('当前范围内参考作品不足，请先完成图库分析或切换识别范围')
  const compare=game&&show&&require('./route47.cjs').build(parts,personal)
- const scenes=require('./scene412.cjs')
+ const scenes=require('./scene412.cjs'),balance=require('./balance5.cjs')
+ let info
  const predict=(bytes,z,id,light=false)=>{
   // The two work classifiers and the category gate share these references.
   const memo=compare?new Map():null
@@ -51,9 +53,13 @@ function build(parts,personal=[],scope='auto'){
   const backup=split&&visual[0].name!==first.second?visual[0].name:alternative
   const result={...base,split,kind,uncertain,third:uncertain?(cross?first.second:other.name):(first.minority||(!first.high&&!first.exact?backup:'')),thirdKind:cross||!uncertain?kind:alternate,second:cross?other.name:first.second,secondKind:cross?alternate:kind,
    high:first.exact||first.high&&(!other||Math.abs(lead)>1.6)}
+  if(!light&&z&&parts.context?.length&&!first.learned&&!first.exact){
+   info??=balance.summary([...refs,...anime],[...games.characters,...games.unlabelled,...animation.characters,...parts.context])
+   return scenes.combine(balance.refine(info,result,g,a,z,lead),match)
+  }
   return scenes.combine(result,match)
  }
- predict.hasRoles=!!(game&&(games.unlabelled.length||games.characters.some(x=>x.z))||show&&animation.characters.some(x=>x.z)||personal.some(x=>x.z))
+ predict.hasRoles=!!(parts.context?.length||game&&(games.unlabelled.length||games.characters.some(x=>x.z))||show&&animation.characters.some(x=>x.z)||personal.some(x=>x.z))
  return predict
 }
 module.exports={prepare,build}
