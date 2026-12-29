@@ -202,4 +202,4 @@ function recommend(index,feed,settings={},at=Date.now()){
  }
  return {rows:[...pool.values()].sort((x,y)=>y.score-x.score||y.date-x.date),stat}
 }
-module.exports={day,hex,pad,clean,subscription,link,readFeed,seriesName,publisher,api,episodes,validEpisode,art,official,textParts,shelf,recommend}
+module.exports={decode,excluded:x=>avoid.test(x),day,hex,pad,clean,subscription,link,readFeed,seriesName,publisher,api,episodes,validEpisode,art,official,textParts,shelf,recommend}

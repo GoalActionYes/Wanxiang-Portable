@@ -2,7 +2,7 @@
 // Only the two per-library flags and an independently pinned public feed may
 // opt a library into networking. Reading, ranking and backup remain local.
 const fs=require('node:fs'),p=require('node:path'),{randomUUID}=require('node:crypto')
-const D=require('./daily-core51.cjs')
+const D=require('./daily-core51.cjs'),Board=require('./daily-chart511.cjs')
 const prefsName='每日漫画5.json',sourceName='漫画订阅源5.json',cacheName='漫画上新缓存5.json',shelfName='每日收件箱',shelfIndex='收件记录5.json'
 function assertRoot(dir){
  if(!p.isAbsolute(dir)||dir===p.parse(dir).root||dir.startsWith('\\\\')||dir!==p.resolve(dir))throw Error('directory')
@@ -38,14 +38,14 @@ function atomic(data,name,value){
 function settings(data){
  let source=null,raw=null
  try{
-  if(!fs.existsSync(p.join(data,prefsName))&&!fs.existsSync(p.join(data,sourceName)))return {version:1,enabled:false,auto:false,free:true,chineseOnly:false,follow:false,mute:[],source:null,feed:false}
+  if(!fs.existsSync(p.join(data,prefsName))&&!fs.existsSync(p.join(data,sourceName)))return {version:1,enabled:false,auto:false,free:true,chineseOnly:false,follow:false,mute:[],source:null,feed:false,board:false}
   assertRoot(data)
   const spec=read(data,sourceName,1024)
   if(spec?.version===1)source=D.subscription(spec.url)
   raw=read(data,prefsName,65536)
   if(raw&&(raw.version!==1||typeof raw.enabled!=='boolean'))throw Error('prefs')
  }catch{return {version:1,enabled:false,blocked:true,mute:[],source:null}}
- return {version:1,enabled:raw?.enabled===true,feed:!!source&&source.key===raw?.feedKey,source,free:raw?.free!==false,chineseOnly:raw?.chineseOnly===true,follow:raw?.follow===true,auto:raw?.auto===true,
+ return {version:1,enabled:raw?.enabled===true,feed:!!source&&source.key===raw?.feedKey,board:!!source&&source.key===raw?.feedKey&&source.key===raw?.boardKey,source,free:raw?.free!==false,chineseOnly:raw?.chineseOnly===true,follow:raw?.follow===true,auto:raw?.auto===true,
   mute:Array.isArray(raw?.mute)?raw.mute.filter(x=>typeof x==='string'&&x.length<=48).slice(-600):[]}
 }
 function change(data,values){
@@ -54,6 +54,7 @@ function change(data,values){
  const next={version:1}
  for(const k of ['enabled','free','auto','chineseOnly','follow'])next[k]=typeof values[k]==='boolean'?values[k]:!!old[k]
  next.feedKey=old.source&&(values.feed??old.feed)?old.source.key:''
+ if(next.feedKey&&(values.board??old.board))next.boardKey=next.feedKey
  if(next.enabled&&!next.feedKey&&!next.free)throw Error('source')
  next.mute=values.undo?old.mute.slice(0,-1):values.ignore?[...new Set(old.mute.concat(values.ignore))].slice(-600):old.mute
  atomic(data,prefsName,next)
@@ -121,7 +122,7 @@ function choose(episodes,have,follow){
  const n=(have.length?Math.max(...have):0)+1
  return episodes.find(x=>x.n===n)||null
 }
-const matches=(c,opts)=>{const now=settings(c.data);return now.enabled&&!now.blocked&&now.feed===opts.feed&&now.source?.key===opts.source?.key&&now.free===opts.free&&now.auto===opts.auto&&now.follow===opts.follow}
+const matches=(c,opts)=>{const now=settings(c.data);return now.enabled&&!now.blocked&&now.feed===opts.feed&&now.board===opts.board&&now.source?.key===opts.source?.key&&now.free===opts.free&&now.auto===opts.auto&&now.follow===opts.follow}
 function due(c,at=Date.now()){
  if(!c.comic||c.lockAll||!fs.existsSync(p.join(c.data,prefsName)))return false
  const o=settings(c.data)
@@ -131,13 +132,13 @@ function due(c,at=Date.now()){
 }
 function pending(o,mem,at){
  const day=D.day(at),eligible=x=>!x||D.day(x.last||0)!==day&&at>=(x.retry||0)
- if(!o.enabled||o.blocked)return [false,false,false]
- return [!!o.feed&&(mem.stories?.key!==o.source.key||eligible(mem.stories)),!!o.free&&eligible(mem.free),!!o.free&&o.auto&&D.day(mem.free?.last||0)===day&&mem.savedDay!==day&&mem.next>0&&at>=(mem.resume||0)]
+ if(!o.enabled||o.blocked)return [false,false,false,false]
+ return [!!o.feed&&(mem.stories?.key!==o.source.key||eligible(mem.stories)),!!o.free&&eligible(mem.free),!!o.free&&o.auto&&D.day(mem.free?.last||0)===day&&mem.savedDay!==day&&mem.next>0&&at>=(mem.resume||0),!!(o.feed&&o.board)&&(mem.board?.key!==o.source.key||eligible(mem.board))]
 }
 function urlFor(data,source,id){
  const o=settings(data),mem=cache(data)
  if(!o.enabled)return ''
- if(source==='story'&&o.feed&&typeof id==='string'&&!o.mute.includes(id)&&readFeed(mem,o).some(x=>x.id===id))return D.link(o.source,id)
+ if(source==='story'&&o.feed&&typeof id==='string'&&!o.mute.includes(id)&&readFeed(mem,o).concat(Board.saved(mem,o)).some(x=>x.id===id))return D.link(o.source,id)
  if(source==='free'&&o.free){
   const info=openEditions(mem,o).find(x=>x.n===Number(id))
   return D.official(info)

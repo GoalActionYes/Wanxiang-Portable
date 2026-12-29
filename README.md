@@ -2,22 +2,24 @@
 
 在 Windows 10 / 11 x64 上管理本机图片、视频和漫画。解压即可用，无需登录、安装 Billfish 或另装 Node.js。
 
-**[下载 Windows 免安装版](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.0/Wanxiang-5.1.0-win-x64.zip)**　[SHA-256 校验文件](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.0/Wanxiang-5.1.0-win-x64.zip.sha256)　[发行记录](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.1.0)
+**[下载 Windows 免安装版](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.1/Wanxiang-5.1.1-win-x64.zip)**　[SHA-256 校验文件](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.1/Wanxiang-5.1.1-win-x64.zip.sha256)　[发行记录](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.1.1)
 
 ## 第一次使用
 
-1. 完整解压 **Wanxiang-5.1.0-win-x64.zip** 到一个可写的本地文件夹，运行 **万象藏馆.exe**。GitHub 自动生成的 Source code 压缩包只有源码。
+1. 完整解压 **Wanxiang-5.1.1-win-x64.zip** 到一个可写的本地文件夹，运行 **万象藏馆.exe**。GitHub 自动生成的 Source code 压缩包只有源码。
 2. 给藏馆起名，选择图片、视频、漫画目录中的至少一种。目录可以分开。漫画建议一书一夹，也支持 ZIP、CBZ 和 PDF。视频优先使用 MP4 或 WebM，无法解码时可用系统播放器。
 3. 点「创建并打开」，等待首次索引。首页可直接继续上次欣赏的内容，或从推荐里选一项。新增素材后可以刷新书架、同步图库或刷新视频。
 4. 在窗口顶部「藏馆」菜单切换或新建资料库。需要浏览而不改动原件时，请在左侧「备份与恢复」中开启「原件只读模式」。
 
-## 5.1.0 使用指南
+## 5.1.1 使用指南
 
 ### 漫画上新
 
 从「探索首页 → 漫画上新 → 设置」启用。纯净版默认关闭联网检查。打开后按电脑本地日期检查，当天用过的书目会在本机复用。程序关闭且没有运行库内空闲服务时，下次打开再检查。关闭后仍然能读已收录的漫画。
 
 - **追系列**　优先看已收录系列的新卷与可补的缺卷，已有卷和合订范围会参与去重。书名、作者、标签和阅读进度只在本机匹配。不同译名、卷话单位和没有明确编号的书可能无法识别。
+- **看日榜**　已配置兼容书目源的藏馆可开启「昨日榜」。按来源昨日榜的原始名次，从首屏 50 项里筛选最多 9 本中文漫画或同人志，跳过已识别的馆藏、重复及忽略项。「#」显示来源上的名次。忽略一本后会顺位补上下一本，数量不足时只显示实际结果。点击「看新作」切换回一般推荐。榜单按来源更新，不保证所有上榜漫画都是当天发表的作品。
+- **榜单隐私**　开启日榜后，程序只按公开排名列表上的条目编号和公开标识符向对应站点查询书目信息，每批最多 25 条。在本机筛选中文、匹配和去重。不会把书架或阅读记录发送到站点。断线时会标出缓存日期，过期或无法取得榜单时仍可查看普通新作。
 - **逛新书**　启用了兼容书目源的藏馆会优先推荐中文条目。同系列只有外文时也会提示，可在设置里改成只看中文。点「换一批」浏览下一组，忽略后可在设置里撤回。只有点击「原站」才会打开浏览器。书目窗口有限，可能漏掉更新。
 - **开放漫画**　内置 David Revoy 与协作者的 [《小辣椒与萝卜头》](https://www.peppercarrot.com/cn/) 中文公开目录。可以只看书目。打开自动补新后，仅为已收藏该系列或另行勾选「从第 1 话开始追」的藏馆接收下一话。使用[作者开放的中文低分辨率原页](https://www.peppercarrot.com/en/documentation/130_API.html)，保留署名和 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。每日最多一话，单话上限 48 MiB。
 - **存储与保护**　开放下载进入当前藏馆本机数据目录的「每日收件箱」，整话收齐后才显示。断线后复用已校验的页，同名目录不覆盖。原件只读模式暂停自动收取。个人书目源、上新缓存、收件箱内容不随程序分发。
@@ -119,7 +121,7 @@
 ./Package.ps1 -BaseZip ./Wanxiang-4.0.0-win-x64.zip -OutputDirectory ./dist
 ```
 
-使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs`、`check5-ranking.cjs`、`check501.cjs`、`check502.cjs`、`check502-books.cjs`、`check51.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
+使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs`、`check5-ranking.cjs`、`check501.cjs`、`check502.cjs`、`check502-books.cjs`、`check51.cjs`、`check511.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
 
 ## 早期版本记录
 

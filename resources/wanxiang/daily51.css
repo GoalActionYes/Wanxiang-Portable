@@ -43,3 +43,13 @@
 #daily51 label span{text-align:left}
 #daily51 .dyBody label:has([name=follow]){padding-left:26px;margin-top:6px}
 #daily51 .dyBody .dySmall:last-of-type{margin-left:26px}
+
+#daily51 .dyBody small{margin:0;letter-spacing:0;line-height:1.4}
+#daily51 .dyBoardTitle{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+#daily51 .dyBoardTitle small{font-size:12px;color:#a9aebc;font-weight:400}
+#daily51 article.dyRank{min-height:41px;padding:5px 0}
+#daily51 .dyRank>small{min-width:33px;flex:none;color:#e2bd80;font-variant-numeric:tabular-nums;font-size:13px}
+#daily51 .dyRank b{line-height:1.4;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#daily51 .dyRank .dyLink{padding:4px 10px;background:transparent;color:#c6cede}
+#daily51 .dyRank:hover .dyLink{background:#32343b;color:white}
+@media(max-width:580px){#daily51>header{gap:3px;padding-inline:10px}#daily51>header button{font-size:12px;padding:5px 6px}#daily51 .dyBoardTitle small{font-size:11px}#daily51 .dyRank b{display:-webkit-box;white-space:normal}#daily51 .dyRank>small{min-width:24px}#daily51 .dyRank .dyLink{padding:4px}}

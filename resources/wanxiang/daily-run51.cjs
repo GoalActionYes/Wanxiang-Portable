@@ -165,8 +165,8 @@ async function run(c,ops={}){
  const release=lease(c.data)
  if(!release)return {state:'busy'}
  try{
-  const cache=S.cache(c.data),[checkFeed,checkFree,resume]=S.pending(o,cache,at)
-  if(!manual&&!checkFeed&&!checkFree&&!resume)return {state:'cached'}
+  const cache=S.cache(c.data),[checkFeed,checkFree,resume,checkBoard]=S.pending(o,cache,at)
+  if(!manual&&!checkFeed&&!checkFree&&!resume&&!checkBoard)return {state:'cached'}
   let downloaded,requests=0
   const permit=async()=>{
    if(signal?.aborted||!S.matches(c,o)||!await gate())throw Error('stopped')
@@ -177,6 +177,7 @@ async function run(c,ops={}){
   }
   const recent=x=>x&&Number.isFinite(x.lastTry)&&at-x.lastTry<5*60000&&at>=x.lastTry
   if(!o.feed||cache.stories?.key!==o.source?.key)delete cache.stories
+  if(!o.feed||cache.board?.key!==o.source?.key||!o.board&&D.day(cache.board?.last||0)!==D.day(at))delete cache.board
   if(!o.free){delete cache.free;delete cache.next}
   if(o.feed&&(manual||checkFeed)&&!recent(cache.stories)){
    await permit()
@@ -189,6 +190,17 @@ async function run(c,ops={}){
    }catch(e){
     if(signal?.aborted||e.message==='stopped')throw Error('stopped')
     cache.stories={...cache.stories,key:o.source.key,lastTry:at,retry:at+3600000,error:safeError(e)}
+   }
+   write()
+  }
+  if(o.feed&&o.board&&(manual||checkBoard)&&!recent(cache.board)){
+   try{
+    const http=ops.chartTransport||(ops.get?async()=>{throw Error('target')}:fetch)
+    const transport=(url,opt)=>{requests++;return http(url,opt)}
+    cache.board=await require('./daily-chart511.cjs').pull(o.source,{signal,permit,bounded,at,transport})
+   }catch(e){
+    if(signal?.aborted||e.message==='stopped')throw Error('stopped')
+    cache.board={...cache.board,key:o.source.key,lastTry:at,retry:at+3600000,error:safeError(e)}
    }
    write()
   }
@@ -231,7 +243,7 @@ async function run(c,ops={}){
    }
    write()
   }
-  return {state:cache.stories?.error||cache.free?.error||cache.fault?'partial':!requests&&!downloaded?'cached':'ok',requests,downloaded,error:cache.fault||cache.stories?.error||cache.free?.error}
+  return {state:cache.stories?.error||o.board&&cache.board?.error||cache.free?.error||cache.fault?'partial':!requests&&!downloaded?'cached':'ok',requests,downloaded,error:cache.fault||cache.stories?.error||o.board&&cache.board?.error||cache.free?.error}
  }finally{release()}
 }
 async function idle(c,permit,signal){
