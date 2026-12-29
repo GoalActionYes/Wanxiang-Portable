@@ -11,6 +11,8 @@ const shield5=require('./shield5.cjs').mask(db,wxRuntime)
 if(shield5)stats.count=db.prepare('select count(*) n from pic').get().n
 const sources=db.prepare('select src,count(*) n from pic group by src order by n desc').all()
 const tags=db.prepare('select * from tag order by n desc').all()
+const tagMatch=require('./atlas-match.cjs')
+let roleCatalog,roleIds
 const people=require('./atlas-roles.cjs').library(db,data,tags)
 let roleStats
 try{roleStats=people.refresh()}catch{roleStats={error:true}}
@@ -151,24 +153,11 @@ function search(m){
  }
  const useAI=!!m.q&&visuals()
  const field=useAI?"coalesce((select t from ai.features where k=pic.rel and stamp=cast(pic.at as text)),'')":"''"
- const parts=[],ids=[...new Set(m.tagIds|| (m.tag?[+m.tag]:[]))]
- if(ids.length){
-  parts.push('id in (select pid from effective where tid in (select value from json_each(?))'+(m.matchAny||ids.length===1?'':' group by pid having count(distinct tid)=?')+')')
-  args.push(JSON.stringify(ids))
-  if(!m.matchAny&&ids.length>1)args.push(ids.length)
+ if(roleCatalog!==custom.tags){
+  roleCatalog=custom.tags
+  roleIds=new Set(roleCatalog.filter(tagMatch.isRole).map(t=>t.id))
  }
- const ai=m.aiTags|| (m.ai&&!m.ai.startsWith('@')?[m.ai]:[])
- if(ai.length){
-  const {entries}=visualIndex()
-  const sets=ai.map(t=>entries.get(t)?.ids||[]).sort((a,b)=>a.length-b.length)
-  let selected=new Set(sets[0])
-  for(const a of sets.slice(1)){
-   if(m.matchAny){for(const id of a)selected.add(id)}
-   else selected=new Set(a.filter(id=>selected.has(id)))
-  }
-  parts.push('id in (select value from json_each(?))');args.push(JSON.stringify([...selected]))
- }
- if(parts.length)conditions.push('('+parts.join(m.matchAny?' or ':' and ')+')')
+ tagMatch.clauses(m,roleIds,visualIndex,conditions,args)
  if(m.ai==='@all'||m.ai==='@todo'){
   conditions.push('id '+(m.ai==='@todo'?'not ':'')+'in (select value from json_each(?))')
   args.push(JSON.stringify(visualIndex().analyzed))

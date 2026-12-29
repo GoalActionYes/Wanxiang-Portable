@@ -1,5 +1,7 @@
 'use strict'
 const fs=require('fs'),p=require('path')
+const tagKinds=require('./atlas-tagkind.cjs')
+const categories=tagKinds.kinds.map(k=>'<option>'+k+'</option>').join('')
 module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,resume,choose,recycleShell,journey,link5,indexed}){
  const file=p.join(data,'图库索引.sqlite'),likes=p.join(data,'图库收藏.json')
  const pane=document.createElement('section')
@@ -21,19 +23,23 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  <select id="atSrc" aria-label="图片来源"></select>
  <div id="atTabs"><button aria-pressed="true" id="atManualTab">馆藏标签</button><button aria-pressed="false" id="atAutoTab">AI 标签</button></div>
  <select id="atStage" aria-label="分析状态" hidden><option value="">全部分析状态</option><option value="@all">已分析</option><option value="@todo">等待分析</option></select>
+ <select id="atKind" aria-label="按标签分类浏览"><option value="">全部分类</option>${categories}</select>
  <div id="atFindRow"><label id="atFindLabel">${ic('search')}<input type="search" id="atFind" aria-label="搜标签" placeholder="搜标签或分组" maxlength="80"></label><button id="atNewTag" title="新建标签" aria-label="新建标签">＋</button></div>
- <div id="atScope"><span></span><select id="atJoin" aria-label="多标签匹配方式"><option value="">同时包含</option><option value="or">任一匹配</option></select></div>
+ <div id="atScope"><span></span><select id="atJoin" hidden aria-label="其他标签匹配方式" title="选择非角色标签之间的关系，角色、类型和评分仍单独筛选"><option value="">全部满足</option><option value="or">任一匹配</option></select></div>
  <div id="atChoices"></div>
  </div>
  <div id="atResults"><div id="atBatch" hidden><span></span><button id="atBatchTags" disabled>批量标签</button><button id="atBatchCompare" disabled>对比所选</button><button id="atBatchCancel">取消</button><button id="atBatchDelete">移入回收站</button></div>
- <div id="atSelected" hidden><button id="atLeave" hidden>退出相似结果 ×</button><div id="atChips"></div><button id="atClear">清除筛选</button></div>
- <div id="atScroll" tabindex="0"><div id="atWall"></div><div id="atEmpty" hidden></div></div>
+ <div id="atSelected" hidden><button id="atLeave" hidden>退出相似结果 ×</button><div id="atRoleSwitch" role="group" aria-label="多角色筛选" hidden>
+  <button id="atRoleAny" aria-pressed="true" title="带有所选角色中任意一个的图片">任一角色</button><button id="atRoleAll" aria-pressed="false" title="只看同时带齐所选角色标签的图片">同框</button>
+ </div><div id="atChips"></div><button id="atClear">清除筛选</button></div>
+ <div id="atScroll" tabindex="0"><div id="atWall"></div><div id="atEmpty" hidden><span></span><button id="atRetryRoles" hidden>改看任一角色</button></div></div>
  </div></div>
  <div id="atStatus"><button id="atReview">角色待核对</button><span id="atState" role="status"></span><span id="atPulse"></span></div>
  <dialog id="atReplace" aria-labelledby="atQuestion"><h2 id="atQuestion">从这张开始新一批整理？</h2><p>上次的整理位置会被替换，已经保存的评分不受影响。</p><section><button id="atKeep" autofocus>取消</button><button id="atNewBatch">开始新一批</button></section></dialog>
  <dialog id="atTagEdit" aria-labelledby="atTagTitle">
  <h2 id="atTagTitle"></h2>
  <section id="atTagSelect"><input type="search" placeholder="搜索馆藏标签" aria-label="搜索馆藏标签" maxlength="80"><div id="atTagOptions"></div></section>
+ <select id="atNewKind" aria-label="新建标签分类"><option value="">自动分组</option>${categories}</select>
  <input id="atTagName" maxlength="60" placeholder="新标签名称" aria-label="新标签名称">
  <p id="atTagHint" role="status"></p>
  <footer><button id="atTagCancel">取消</button><button id="atTagRemove">移除标签</button><button id="atTagSave">添加标签</button></footer>
@@ -441,7 +447,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  }
  function tagOptions(){
   const q=tagSearch.value.trim().toLowerCase()
-  tagList.innerHTML=[...tags.values()].filter(t=>!q||(t.trail+' '+t.name).toLowerCase().includes(q))
+  tagList.innerHTML=[...tags.values()].filter(t=>!q||tagKinds.words(t).includes(q))
    .sort((x,y)=>Number(y.id<0)-Number(x.id<0)||y.n-x.n)
    .map(t=>'<label><input type="checkbox" value="'+t.id+'" '+(checkedTags.has(t.id)?'checked':'')+'><span>'+esc(t.name)+'</span><small>'+esc(t.trail.split(' / ').slice(0,-1).join(' / '))+'</small></label>').join('')||'<p>没有匹配标签，可在下方新建</p>'
   tagList.scrollTop=0
@@ -450,7 +456,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   if(!tagReady())return tell('请等图库加载完成再试')
   tagRows=batch?tidy.rows:[]
   if(batch&&!tagRows.length)return tell('请先选择图片')
-  checkedTags.clear();tagSearch.value='';tagName.value=''
+  checkedTags.clear();tagSearch.value='';tagName.value='';$('#atNewKind').value=''
   $('#atTagTitle').textContent=batch?'批量标签 · '+tagRows.length+' 张图片':'新建馆藏标签'
   $('#atTagSelect').hidden=tagRemove.hidden=!batch
   tagName.placeholder=batch?'也可以输入一个新标签名称':'输入标签名称'
@@ -463,7 +469,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
   const name=tagName.value.trim()
   if(!name&&!checkedTags.size||op==='remove'&&name)return
   tagSaving=true;tagButtons()
-  send({kind:'editTags',op,rows:tagRows,ids:[...checkedTags],name})
+  send({kind:'editTags',op,rows:tagRows,ids:[...checkedTags],name,category:$('#atNewKind').value})
  }
  function tagsSaved(m){
   tagSaving=false;tagButtons()
@@ -489,7 +495,13 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  $('#atBatchTags').onclick=()=>editTags(true)
  tagSearch.oninput=tagOptions
  tagList.onchange=e=>{const b=e.target;if(b.checked)checkedTags.add(+b.value);else checkedTags.delete(+b.value);tagButtons()}
- tagName.oninput=tagButtons
+ const previewName=()=>{
+  tagButtons()
+  const t=tagKinds.typed(tagName.value,$('#atNewKind').value)
+  if(t&&!tagSaving)tagHint.textContent='将添加到「'+t.kind+'」 · '+t.name+(t.aliases.length?' · '+t.aliases.slice(0,2).join(' / '):'')
+ }
+ tagName.oninput=previewName
+ $('#atNewKind').addEventListener('change',previewName)
  tagName.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!tagSave.disabled)tagSave.click()}
  tagCancel.onclick=()=>tagDialog.close()
  tagDialog.oncancel=e=>{if(tagSaving)e.preventDefault()}
@@ -558,7 +570,9 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
    covers=new Map((m.covers||[]).map(a=>[a.key,a]))
    $('#atCount').textContent=covers.size?fmt(covers.size)+' 套 · '+fmt(ids.length-covers.size)+' 张散图':fmt(ids.length)+' 张'
    $('#atEmpty').hidden=!!m.count
-   $('#atEmpty').textContent=liked&&!fav.size?'点图片上的爱心，收藏喜欢的图片。':'没有匹配的图片，试试清除筛选。'
+   const retry=!m.count&&filters.sameFrame()&&!(liked&&!fav.size)
+   $('#atEmpty span').textContent=liked&&!fav.size?'点图片上的爱心，收藏喜欢的图片。':retry?'当前条件下没有同时带齐这些角色标签的图片。':'没有匹配的图片，试试清除筛选。'
+   $('#atRetryRoles').hidden=!retry
    if(!builder)message(ranked?resultLabel:stamp)
    loading=false;layout(false)
    if(anchor){
@@ -934,7 +948,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  const resizeSoon=()=>{clearTimeout(resize);resize=setTimeout(()=>{if(!pane.hidden&&ids.length)layout(true)},130)}
  new ResizeObserver(()=>{if(lastWidth!==wall.clientWidth)resizeSoon()}).observe(wall)
  $('#atSize').oninput=resizeSoon
- for(const s of all('#atlas select'))s.onchange=query
+ for(const s of all('#atlas select'))if(!['atKind','atNewKind'].includes(s.id))s.onchange=query
  refMode.onchange=()=>refMode.value==='references'?refBrowse(true):query()
  search.oninput=e=>{leaveAI();clearTimeout(debounce);if(!e.isComposing)debounce=setTimeout(query,240)}
  $('#atFav').onclick=()=>{liked=true;favUI();reset()}

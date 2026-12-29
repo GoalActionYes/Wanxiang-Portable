@@ -181,3 +181,14 @@
 
 #atChoices .atRow{gap:2px}
 #atTagEdit [hidden]{display:none!important}
+#atRoleSwitch:not([hidden]){display:inline-flex;flex:none;background:#1c1c25;border:1px solid #bdb1ed29;border-radius:9px;padding:3px;gap:2px}
+#atRoleSwitch button{border:0;color:#b6b5c8;background:transparent;border-radius:6px;padding:5px 10px;white-space:nowrap}
+#atRoleSwitch button[aria-pressed=true]{color:#f0eaff;background:#51416b}
+#atRoleSwitch button:hover{background:#493c60;color:#fff}
+#atRoleSwitch button:focus-visible,#atRetryRoles:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#atRetryRoles:not([hidden]){display:block;margin:12px auto;background:#f1c88615;color:var(--gold);border:1px solid #f1c88642;padding:7px 14px;border-radius:8px}
+#atRetryRoles:hover{background:#f1c88622}
+@media(max-width:840px){#atSelected{flex-wrap:wrap}#atChips{min-width:min(190px,100%)}#atRoleSwitch button{padding-inline:7px}}
+#atTagEdit #atNewKind{width:100%;background:#252632;color:var(--ink);padding:7px 10px;font-size:13px;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+#atPanel #atKind{font-size:12px;padding-block:6px;color:#c6c9da}
+#atPanel #atKind:has(option:checked:not([value=""])){color:var(--gold)}

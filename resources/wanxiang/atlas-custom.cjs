@@ -1,4 +1,5 @@
 'use strict'
+const tagKinds=require('./atlas-tagkind.cjs')
 const {DatabaseSync}=require('node:sqlite'),p=require('path'),fs=require('fs')
 module.exports=function(db,data,base){
  const file=p.join(data,'图库自定义标签.sqlite')
@@ -61,7 +62,10 @@ module.exports=function(db,data,base){
  function save(m){
   if(failed)return {error:'本机标签库不可用，请检查存储空间后重新打开图库'}
   const {op,rows,ids}=m
-  const name=String(m.name||'').trim()
+  const input=String(m.name||'').trim()
+  const typed=input?tagKinds.typed(input,m.category||''):null
+  if(input&&(!typed||input.length>60||/[\x00-\x1f]/.test(input)))return {error:'请检查标签分类和内容。阅读状态在书架单独管理。'}
+  const name=typed?.name||''
   if(!['create','add','remove'].includes(op)||!Array.isArray(rows)||!Array.isArray(ids)||(!rows.length&&op!=='create')||(!name&&!ids.length)||name.length>60||/[\x00-\x1f]/.test(name)||name&&op==='remove')return {error:'请检查标签和选中的图片'}
   const target=new Set(ids)
   if(ids.some(id=>!defs.has(id)))return {error:'标签已变化，请重新选择'}
@@ -75,9 +79,9 @@ module.exports=function(db,data,base){
    open()
    side.exec('begin immediate')
    if(name){
-    if(catalog.some(t=>norm(t.name)===norm(name)))throw Error('duplicate')
+    if(catalog.some(t=>tagKinds.describe(t)?.id===typed.id||norm(t.name)===norm(name)&&!m.category))throw Error('duplicate')
     created=side.prepare('select min(0,coalesce(min(tid),0))-1 id from names').get().id
-    side.prepare('insert into names values(?,?,?)').run(created,name,'自建 / '+name)
+    side.prepare('insert into names values(?,?,?)').run(created,name,(typed.kind==='自定义'?'自建':typed.kind)+' / '+name)
     target.add(created)
    }
    const remember=side.prepare('insert or ignore into names values(?,?,?)')

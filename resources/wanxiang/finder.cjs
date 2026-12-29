@@ -1,5 +1,6 @@
 'use strict'
 const wxRuntime=require('./runtime.cjs')
+const bookTerms=require('./book-topics-core.cjs')
 module.exports=function({$,all,ui,fs,p,data,lookup,esc,ic,tell,launchJob,read,redraw,active,apply,books,resolvePage,getHistory,onChanged,getSource,isArt,online,choose,openArt,status,fav}){
  const root=$('#finder'),scroll=$('#scroller'),file=p.join(data,'单页标签.json')
  const key=(id,name)=>JSON.stringify([id,name]),fold=x=>x.toLowerCase().trim()
@@ -19,6 +20,32 @@ module.exports=function({$,all,ui,fs,p,data,lookup,esc,ic,tell,launchJob,read,re
    fs.renameSync(file+'.part',file);mine=next;onChanged();return true
   }catch{tell('保存失败，原标签已保留');return false}
  }
+ let topicPages=null
+ function topicsFor(book){
+  if(!topicPages){
+   topicPages=new Map()
+   const parsed=new Map()
+   for(const r of rows){
+    if(!topicPages.has(r.id))topicPages.set(r.id,new Map())
+    const group=topicPages.get(r.id),seen=new Set()
+    for(const t of r.ids){
+     if(!parsed.has(t)){
+      const name=label(t),role=!local(t)&&/角色$|^人物$/.test(source.defs[t.slice(1)]?.[1]||'')
+      parsed.set(t,{name,role,token:bookTerms.parse(name,role?'角色':'')?.id})
+     }
+     const {name,role,token}=parsed.get(t)
+     if(!token)continue
+     if(!group.has(token))group.set(token,{label:name,n:0,local:false,role,file:r.name,first:r.n})
+     const x=group.get(token)
+     if(local(t))x.local=true
+     else x.imported=true
+     if(seen.has(token))continue
+     seen.add(token);x.n++
+    }
+   }
+  }
+  return topicPages.get(book.id)?.values()||[]
+ }
  let source,rows=[],index,totals,bookLabels=new Map(),terms=[],picked=new Set()
  let page=1,limit=1,pool=[],view=[],scope='',query='',panel=null,edits=[],selected=new Set(),batch=false
  const analyzed=new Map()
@@ -26,6 +53,7 @@ module.exports=function({$,all,ui,fs,p,data,lookup,esc,ic,tell,launchJob,read,re
  const origin=id=>id.startsWith('A')?'本地自动标签':id.startsWith('L')?'万象藏馆':('导入标签 · '+(source.defs[id.slice(1)]?.[1]||'图片'))
  const local=id=>id.startsWith('L')
  function rebuild(){
+  topicPages=null
   library=byKey=null;needed.clear();iterator=null;cursor=0;similar=searchRef=null;seqAI++;queryWait=false;source=getSource();rows=[];index=new Map();totals=new Map();bookLabels=new Map()
   function add(id,name,n,ids){
    ;[id,name,n]=resolvePage(id,name,n)
@@ -54,7 +82,7 @@ module.exports=function({$,all,ui,fs,p,data,lookup,esc,ic,tell,launchJob,read,re
   for(const k of selected)if(!index.has(k))selected.delete(k)
   $('[data-nav="tags"] i').textContent=rows.length
  }
- root.innerHTML=`<div class="ftop"><h1 id="ftitlebar">标签找图</h1><span id="ftally"></span><select id="fsrc" aria-label="标签来源"><option value="">全部来源</option><option value="A" id="aioption">自动标签</option><option value="B">导入标签</option><option value="L">我的标签</option></select><select id="flogic" aria-label="匹配条件"><option value="all">同时包含</option><option value="any">任一匹配</option></select><button id="fclear">清空筛选</button></div>
+ root.innerHTML=`<div class="ftop"><h1 id="ftitlebar">标签找图</h1><button data-booktopics="all">按整本选书</button><span id="ftally"></span><select id="fsrc" aria-label="标签来源"><option value="">全部来源</option><option value="A" id="aioption">自动标签</option><option value="B">导入标签</option><option value="L">我的标签</option></select><select id="flogic" aria-label="匹配条件"><option value="all">同时包含</option><option value="any">任一匹配</option></select><button id="fclear">清空筛选</button></div>
  <div id="lens" hidden></div><div id="fchips"></div>
  <div class="fline"><button data-layout="images">图片</button><button data-layout="books">按书归组</button><button id="fscope" hidden></button><span class="spacer"></span><button id="fbatch">多选</button><button id="fall" hidden>全选本页</button><button id="fedit" hidden>批量加标签</button><div class="fpage"></div></div>
  <div id="results"></div><div class="fpage bottom"></div>`
@@ -624,7 +652,7 @@ module.exports=function({$,all,ui,fs,p,data,lookup,esc,ic,tell,launchJob,read,re
   edit({id:b.id,book:b,k:key(b.id,m.file),name:m.file,n:m.page},-1,true)
  }
  rebuild()
- return {tagsFor:b=>[...(bookLabels.get(b.id)||[])],rebuild,pause,draw,keydown,editCurrent,get busy(){return !!panel},get size(){return rows.length},
+ return {topicsFor,get revision(){return source.v},tagsFor:b=>[...(bookLabels.get(b.id)||[])],rebuild,pause,draw,keydown,editCurrent,get busy(){return !!panel},get size(){return rows.length},
   leave(keep=false){stopAI();if(!keep)resetSimilar();clearTimeout(releaseGallery);releaseGallery=setTimeout(()=>{if(onArt()||panel)return;library=byKey=null;cache.clear();weight=0;if(isArt()){pool=[];view=[]}},20000)},resume(){if(onArt())kick()},reset(id=''){resetRules();page=1;scope=id;batch=grouped=false;picked.clear();selected.clear();$('#fsrc').value='';$('#flogic').value='all'},
   first(){page=1;selected.clear()},labels:b=>[...(bookLabels.get(b.id)||[])].join(' ')}
 }

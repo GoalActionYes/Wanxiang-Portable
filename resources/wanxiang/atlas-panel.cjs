@@ -1,9 +1,26 @@
 'use strict'
 const wxRuntime=require('./runtime.cjs')
+const tagKinds=require('./atlas-tagkind.cjs')
+const {isRole}=require('./atlas-match.cjs')
 module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
  const panel=$('#atPanel'),toggle=$('#atPanelSwitch'),src=$('#atSrc'),find=$('#atFind'),list=$('#atChoices'),join=$('#atJoin'),stage=$('#atStage')
  const library=$('#atManualTab'),ai=$('#atAutoTab'),rating=$('#atRating'),mode=$('#atMode')
+ const category=$('#atKind')
+ category.addEventListener('change',()=>{list.scrollTop=0;draw()})
  const active=new Map(),cache=new Map(),words=['','']
+ const roleSwitch=$('#atRoleSwitch'),any=$('#atRoleAny'),all=$('#atRoleAll')
+ let roleMode='any'
+ function switchRole(mode){
+  roleMode=mode
+  query()
+ }
+ any.onclick=()=>switchRole('any')
+ all.onclick=()=>switchRole('all')
+ $('#atRetryRoles').onclick=()=>{switchRole('any');any.focus()}
+ function changed(){
+  if(roleMode==='legacyAny'){roleMode='any';join.value=''}
+  query()
+ }
  let drag=null
  const core=k=>tags.get(k)?.trail?.split(' / ')[0]==='核心角色'
  let auto=false,source=null,shown=[],drawn='',key=''
@@ -41,7 +58,7 @@ module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
   cancelDrag()
   const values=cache.get(auto),q=find.value.trim().toLowerCase(),top=list.scrollTop
   const {pins,rest}=order(auto),rank=new Map([...pins,...rest].map((k,i)=>[k,i])),fixed=new Set(pins)
-  shown=(values||[]).filter(x=>(x.n||fixed.has(x.key)||!auto&&tags.has(x.key))&&(!q||x.search.includes(q)))
+  shown=(values||[]).filter(x=>(x.n||fixed.has(x.key)||!auto&&tags.has(x.key))&&(auto||!category.value||x.category===category.value)&&(!q||x.search.includes(q)))
   shown.sort((a,b)=>(rank.get(a.key)??Infinity)-(rank.get(b.key)??Infinity))
   $('#atScope span').textContent=values?fmt(shown.length)+' 个标签':'加载中…'
   $('#atScope span').title='左侧拖动排序，右侧图钉置顶 · 数字为图片数量'
@@ -104,7 +121,8 @@ module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
   const values=rows.map(([k,n])=>{
    const name=title(m.auto,k),trail=(!m.auto&&tags.get(k)?.trail)||name
    const person=!m.auto&&core(k)
-   return {key:k,n,name,trail,core:person,search:(name+' '+trail+(person?' '+(wxRuntime.coreName||'核心角色'):'' )).toLowerCase()}
+   const t=tags.get(k)
+   return {key:k,n,name,trail,core:person,category:m.auto?'':tagKinds.describe(t)?.kind||'自定义',search:((m.auto?name:tagKinds.words(t))+(person?' '+(wxRuntime.coreName||'核心角色'):'' )).toLowerCase()}
   }).sort((a,b)=>b.n-a.n||a.name.localeCompare(b.name,'zh-CN'))
   cache.set(m.auto,values)
   if(m.auto===auto)draw()
@@ -115,19 +133,28 @@ module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
    if(source&&(auto||tags.get(k)?.n)&&shown.some(x=>x.key===k&&!x.n))src.value=''
    active.set(code,{auto,k})
   }
-  query()
+  changed()
  }
  function showTab(next){
   words[+auto]=find.value;auto=next;find.value=words[+auto]
   library.setAttribute('aria-pressed',!auto);ai.setAttribute('aria-pressed',auto)
-  stage.hidden=!auto
+  stage.hidden=!auto;category.hidden=auto
   list.scrollTop=0;request()
  }
  function chips(){
+  const roleCount=[...active.values()].filter(x=>!x.auto&&isRole(tags.get(x.k))).length
+  const otherCount=active.size-roleCount
+  if(roleCount<2&&roleMode==='all')roleMode='any'
+  if(otherCount<2&&roleMode!=='legacyAny')join.value=''
+  join.hidden=otherCount<2||roleMode==='legacyAny'
+  roleSwitch.hidden=roleCount<2
+  any.setAttribute('aria-pressed',roleMode==='any')
+  all.setAttribute('aria-pressed',roleMode==='all')
   const values=[]
   for(const el of [src,rating,mode,stage])if(el.value)values.push([el.id,el===src?src.value:el.selectedOptions[0].textContent])
   for(const [code,{auto:a,k}] of active)values.push([code,(a?'AI · ':'')+title(a,k),!a&&core(k)])
-  const html=(active.size>1?'<small>'+(join.value?'任一匹配':'同时包含')+'</small>':'')+values.map(([code,name,person])=>'<button '+(person?'class="atPerson" ':'')+'data-drop="'+esc(code)+'" title="移除 '+esc(name)+'">'+esc(name)+'<b>×</b></button>').join('')
+  const relation=roleMode==='legacyAny'?'历史筛选 · 任一标签':otherCount>1?(roleCount?'其他标签 · ':'')+(join.value?'任一匹配':'全部满足'):''
+  const html=(relation?'<small>'+relation+'</small>':'')+values.map(([code,name,person])=>'<button '+(person?'class="atPerson" ':'')+'data-drop="'+esc(code)+'" title="移除 '+esc(name)+'">'+esc(name)+'<b>×</b></button>').join('')
   if(drawn!==html){
    drawn=html;$('#atChips').innerHTML=html
    for(const btn of list.querySelectorAll('button[data-choice]')){
@@ -154,15 +181,17 @@ module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
  $('#atChips').onclick=e=>{
   const code=e.target.closest('button')?.dataset.drop
   if(!code)return
-  if(!active.delete(code))for(const el of [src,mode,rating,stage])if(el.id===code)el.value=''
+  if(active.delete(code))return changed()
+  for(const el of [src,mode,rating,stage])if(el.id===code)el.value=''
   query()
  }
  function clear(){
-  active.clear();stage.value=rating.value=join.value=find.value=words[0]=words[1]=''
+  roleMode='any';roleSwitch.hidden=join.hidden=true
+  active.clear();category.value=stage.value=rating.value=join.value=find.value=words[0]=words[1]=''
   list.scrollTop=0;draw()
  }
  return {
-  receive,clear,
+  receive,clear,sameFrame:()=>roleMode==='all'&&!roleSwitch.hidden,
   restore(opts){
    clear()
    for(const [el,val] of [[src,opts.src],[mode,opts.mode],[rating,opts.rating],[stage,opts.ai],[$('#atSort'),opts.sort]]){
@@ -172,6 +201,11 @@ module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
    join.value=opts.matchAny?'or':''
    for(const k of opts.tagIds||[])if(tags.has(k))active.set(id(false,k),{auto:false,k})
    for(const k of opts.aiTags||[])active.set(id(true,k),{auto:true,k})
+   const count=[...active.values()].filter(x=>!x.auto&&isRole(tags.get(x.k))).length
+   const mixed=count>0&&count<active.size
+   // Preserve explicit choices made before a quick-sort pause, including v5.0.1.
+   if(opts.roleMode==='all'||(!opts.roleMode&&opts.matchAny===false&&count>1))roleMode='all'
+   if(mixed&&opts.matchAny&&(!opts.roleMode||opts.roleMode==='legacyAny'))roleMode='legacyAny'
    showTab(!!(opts.ai||opts.aiTags?.length));draw();chips()
   },
   start(ok){
@@ -182,7 +216,7 @@ module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
    for(const [code,x] of active)if(!x.auto&&!tags.has(x.k))active.delete(code)
    request()
   },
-  reveal(name){expand(true);showTab(false);chips();find.value=name;find.oninput()},
+  reveal(name){category.value='';expand(true);showTab(false);chips();find.value=name;find.oninput()},
   fresh(){if(auto)request(true);else cache.delete(true)},
   focusTag(a,k){clear();expand(true);showTab(a);choose(k)},
   key(e){
@@ -195,7 +229,7 @@ module.exports=function({$,esc,fmt,tags,send,query,orders,saveOrder}){
    request();chips()
    const tagIds=[],aiTags=[]
    for(const {auto:a,k} of active.values())(a?aiTags:tagIds).push(k)
-   return {tagIds,aiTags,ai:stage.value,matchAny:!!join.value,rating:rating.value,src:src.value,mode:mode.value,sort:$('#atSort').value}
+   return {tagIds,aiTags,ai:stage.value,roleMode,matchAny:!!join.value,rating:rating.value,src:src.value,mode:mode.value,sort:$('#atSort').value}
   }
  }
 }

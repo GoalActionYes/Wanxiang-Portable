@@ -1,5 +1,5 @@
 'use strict'
-module.exports=function({ui,$,all,esc,ic,changeGroup,mergedRows,rows,lookup,peek,actual,actualStatus,info,status,save,draw,labels,launchJob,enter,tell,cover,url,fs,stopThumbs,watchCovers,isReading}){
+module.exports=function({ui,$,all,esc,ic,openTopics,changeGroup,mergedRows,rows,lookup,peek,actual,actualStatus,info,status,save,draw,labels,launchJob,enter,tell,cover,url,fs,stopThumbs,watchCovers,isReading}){
  const {model}=require('./curate.cjs')
  const dlg=document.createElement('dialog');dlg.id='explorer';ui.append(dlg)
  let features=new Map(),smart,profile,version=0,loaded=0,visualTask,cleanup,dupTask,dupes,cycle=0
@@ -270,6 +270,7 @@ module.exports=function({ui,$,all,esc,ic,changeGroup,mergedRows,rows,lookup,peek
   const {ex,key}=el.dataset,b=lookup(key)
   if(ex==='close')clear()
   else if(ex==='back')closeOrBack()
+  else if(ex==='topics')openTopics?.(b)
   else if(ex==='sample')preview(screen.items,+key)
   else if(ex==='splitCopy'||ex==='apart'||ex==='rejoin')go({view:'decision',b,split:ex!=='rejoin',exact:ex==='splitCopy'||(ex==='rejoin'&&!!b.copyOf)})
   else if(ex==='applyGroup'&&screen.view==='decision'&&screen.b===b){
@@ -315,5 +316,5 @@ module.exports=function({ui,$,all,esc,ic,changeGroup,mergedRows,rows,lookup,peek
   if(d.variants)browse('variants',lookup(d.variants))
  }
  reset()
- return {key,action,preview,choose,reset,invalidate,near:b=>browse('similar',b),part:b=>get().collection.parts.get(b.id),series:b=>get().collection.bases.get(b.id),has:b=>get().collection.bases.has(b.id),next:b=>get().collection.next(b),get opened(){return dlg.open}}
+ return {clear,key,action,preview,choose,reset,invalidate,near:b=>browse('similar',b),part:b=>get().collection.parts.get(b.id),series:b=>get().collection.bases.get(b.id),has:b=>get().collection.bases.has(b.id),next:b=>get().collection.next(b),get opened(){return dlg.open}}
 }
