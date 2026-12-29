@@ -188,3 +188,4 @@
 #topics5 .btRail .btShelf{padding-bottom:6px}
 #topics5 .btShelf .btAdd{position:sticky;top:-2px;z-index:1;background:#191a21;padding-block:3px}
 #topics5 .btRead>span+span em{white-space:nowrap}
+#topics5 .btItems select[data-chapter]{width:72px;max-width:100%;min-width:0;font-size:13px;color:var(--gold);background:#292831;border:1px solid #ebc18029;padding:6px 8px;border-radius:7px;cursor:pointer}

@@ -283,9 +283,10 @@ module.exports=function({ui,$,data,esc,lookup,peek,status,rows,studio,finder,lau
   list.innerHTML=visible.slice(from,from+18).map(({b,why,ref},i)=>{
    const here=b.id===base?.id,m=peek(b),id=esc(b.id)
    const image=fs.existsSync(cover(b))?'<img alt="" loading="lazy" src="'+esc(url(b))+'">':'<i>'+esc((b.title||'漫').slice(0,1))+'</i>'
-   const piece=series?studio.part(b):null,seq=b.saga?.omnibus?'合订本 · 第 '+b.saga.range.join('–')+' 卷':piece?.num!=null?'第 '+piece.num+(piece.end>piece.num?'–'+piece.end:'')+' 卷':series?'序号 '+(from+i+1):''
+   const piece=series?studio.part(b):null,seq=b.saga?.omnibus?'合订本 · 第 '+b.saga.range.join('–')+' 卷':series?require('./series-fixes51.cjs').describe(piece,from+i):''
+   const jump=series&&b.chapterMarks?.length?'<select aria-label="选择起始章节" data-chapter="'+id+'"><option value="">选话</option>'+b.chapterMarks.map((x,j)=>'<option value="'+j+'">第 '+x.n+' 话 · '+x.page+' 页</option>').join('')+'</select>':''
    const words=why||[b.author,b.series].filter(Boolean).join(' · ')
-   return '<article class="'+(here?'btHere':'')+'"><button class="btRead" data-read="'+id+'"><span class="btCover">'+image+'</span><span><small>'+(here?'当前 · ':'')+(seq?esc(seq)+' · ':'')+esc(statusText(b))+' · '+fmt(b.n||0)+' 页'+(m.fav?' · ♥':'')+'</small><b>'+esc(b.title)+'</b><em>'+esc(words)+'</em></span></button><div>'+(ref?'<button data-jump="'+(from+i)+'" title="按原标注文件定位">到标注页</button>':'')+(here?'':'<button data-inspect="'+id+'" title="查看本书标签与系列">详情</button>')+'</div></article>'
+   return '<article class="'+(here?'btHere':'')+'"><button class="btRead" data-read="'+id+'"><span class="btCover">'+image+'</span><span><small>'+(here?'当前 · ':'')+(seq?esc(seq)+' · ':'')+esc(statusText(b))+' · '+fmt(b.n||0)+' 页'+(m.fav?' · ♥':'')+'</small><b>'+esc(b.title)+'</b><em>'+esc(words)+'</em></span></button><div>'+jump+(ref?'<button data-jump="'+(from+i)+'" title="按原标注文件定位">到标注页</button>':'')+(here?'':'<button data-inspect="'+id+'" title="查看本书标签与系列">详情</button>')+'</div></article>'
   }).join('')||'<div class="btEmpty">'+(series?'暂未找到同系列分卷。可以按作者、社团或作品标签找。':isSimilar?'暂时没有共同标签。可在左侧给整本加标签，或用全馆标签选书。':'没有符合条件的漫画，试试放宽一项筛选。')+'</div>'
   list.scrollTop=0
  }
@@ -379,6 +380,12 @@ module.exports=function({ui,$,data,esc,lookup,peek,status,rows,studio,finder,lau
   }
   if(a==='cancelSave')one('.btSave').hidden=true
  }
+ dialog.addEventListener('change',e=>{
+  const id=e.target?.dataset?.chapter
+  if(!id||!/^\d+$/.test(e.target.value))return
+  const b=lookup(id),v=b?.chapterMarks?.[Number(e.target.value)]
+  if(v?.file)go(b,v.file)
+ })
  dialog.addEventListener('click',e=>{
   e.stopPropagation()
   const d=e.target.closest('button')?.dataset

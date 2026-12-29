@@ -1,5 +1,5 @@
 'use strict'
-module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films,lookup,loadFilms,openFilm,visible,studio})=>{
+module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films,lookup,loadFilms,openFilm,visible,studio,showDaily})=>{
  const p=require('path'),host=$('#discover')
  let albums={},pics=[],cards=[],work=[],hero=0,batch=0,queryTask,loaded=false,time=0, latest,context
  let projects=[]
@@ -78,16 +78,18 @@ module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,f
   const kind=modes[hero%modes.length],turn=Math.floor(hero/(modes.length||1))
   const first=kind==='图库'?pic(pics[turn%pics.length]):kind==='影厅'?film(selection[turn%selection.length]):b?book(b):null
   cards=[];work=[...new Set([...journey.state.pins,...projects])].slice(0,10)
+  const daily=cfg.comic&&showDaily?'<button data-daily51 title="系列更新与每日推荐">漫画上新</button>':''
   let top=''
   if(first){
    const i=cards.push(first)-1
    const reason=first.type==='漫画'?why.get(b.id)||'从书架中发现':first.type==='影厅'?(first.b.offline?'已缓存目录':unseen.length?'还没看过':'影厅精选'):first.reason
-   top='<div class="jHeading"><h2>今日推荐</h2><button data-roll42>↻　换一批</button></div><button class="hero42" data-hero5="'+esc(first.type)+'" data-go42="'+i+'">'+thumb(first)+'<span><small>'+esc(first.type+'　/　'+reason)+'</small><b>'+esc(first.title)+'</b><strong>'+(first.progress?'继续 · '+esc(first.progress):'打开'+first.type)+'　›</strong></span></button>'
+   top='<div class="jHeading"><h2>今日推荐</h2>'+daily+'<button data-roll42>↻　换一批</button></div><button class="hero42" data-hero5="'+esc(first.type)+'" data-go42="'+i+'">'+thumb(first)+'<span><small>'+esc(first.type+'　/　'+reason)+'</small><b>'+esc(first.title)+'</b><strong>'+(first.progress?'继续 · '+esc(first.progress):'打开'+first.type)+'　›</strong></span></button>'
   }
   if(!top&&!ordered.length){
    const hint=cfg.image&&!fs.existsSync(p.join(cfg.data,'图库索引.sqlite'))?'正在建立本机图片索引。你可以先打开图库查看进度。':'可以打开图库或影厅查看素材，也可以从“藏馆”菜单切换资料库。'
-   top='<div class="firstRun5"><small>万象藏馆　 /　 5.0</small><h2>从你的收藏开始</h2><p>'+hint+'</p>'+(cfg.image?'<button data-gallery5>打开图库　›</button>':'')+'<button data-browse5>跨馆浏览　›</button></div>'
+   top='<div class="firstRun5"><small>万象藏馆　 /　 5.0</small><h2>从你的收藏开始</h2><p>'+hint+'</p>'+(cfg.image?'<button data-gallery5>打开图库　›</button>':'')+'<button data-browse5>跨馆浏览　›</button>'+daily+'</div>'
   }
+  if(!top&&daily)top='<div class="jHeading"><h2>今日推荐</h2>'+daily+'</div>'
   node.innerHTML=top+list('继续欣赏',ordered.slice(0,4))+'<div class="jHeading"><h2>作品直达</h2><button data-browse5>浏览作品与人物 ›</button></div><div class="jWork">'+work.map((w,i)=>'<button data-work42="'+i+'" class="'+(journey.state.pins.includes(w)?'pinned5':'')+'">'+(journey.state.pins.includes(w)?'★　':'')+esc(w)+'</button>').join('')+'</div>'+list(pics.length&&videos.length?'图库与影厅精选':pics.length?'图库精选':'影厅选片',[...rotate(pics,batch,pics.length&&!videos.length?4:2).map(pic),...rotate(selection,batch*2,videos.length&&!pics.length?4:2).map(film)])
   node.querySelectorAll('[data-go42]').forEach(e=>{
    const x=cards[e.dataset.go42]
@@ -104,6 +106,7 @@ module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,f
   node.onclick=e=>{
    const el=e.target.closest('button');if(!el)return
    e.stopPropagation()
+   if(el.hasAttribute('data-daily51')){showDaily();return}
    if(el.hasAttribute('data-roll42')){hero++;batch++;render(c);return}
    if(el.hasAttribute('data-gallery5')){$('#atlasOpen').click();return}
    if(el.hasAttribute('data-browse5')){links5.show();return}

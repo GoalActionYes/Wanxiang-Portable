@@ -67,7 +67,7 @@ module.exports=function({ui,$,all,esc,ic,openTopics,changeGroup,mergedRows,rows,
   if(name==='series'){
    const group=get().collection.bases.get(b?.id)
    if(!group)return
-   return {title:group.name,items:group.rows.map(b=>({b,why:b.saga?.omnibus?'总集篇 · 下方可按分册跳转':b.saga?'独立分册 · 第 '+b.saga.range[0]+' 册':'系列顺序'})),kind:'series'}
+   return {title:group.name,items:group.rows.map(b=>({b,why:b.saga?.omnibus?'总集篇 · 下方可按分册跳转':b.saga?'独立分册 · 第 '+b.saga.range[0]+' 册':b.organizedPart?.num||b.organizedPart?.extra?require('./series-fixes51.cjs').describe(b.organizedPart):'系列顺序'})),kind:'series'}
   }
   if(name==='similar')return {title:'相似漫画',sub:b.title,items:get().recommend(b).rank,kind:name}
   if(name==='merged')return {title:'已合并的漫画',sub:'每组只显示一本 · 原文件保留在 素材盘',items:mergedRows().map(b=>({b,why:'副本 · '+b.edition.original})),kind:name}

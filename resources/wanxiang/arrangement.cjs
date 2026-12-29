@@ -1,6 +1,7 @@
 'use strict'
 const wxRuntime=require('./runtime.cjs')
 const fs=require('node:fs'),p=require('node:path')
+const fixes=require('./series-fixes51.cjs'),adjustments=fixes.table(wxRuntime.data)
 const file=p.join(wxRuntime.data,'实体书目.json')
 const store=fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{data:{},aliases:[]}
 const records=store.data
@@ -18,7 +19,7 @@ const where=b=>record(b)?.legacyWhere??b.where??''
 const aliases=store.aliases||[]
 const stage=(b,m={})=>{
  const r=record(b)
- delete b.organizedSeries;delete b.organizedPart
+ delete b.organizedSeries;delete b.organizedPart;delete b.chapterMarks
  if(!r)return
  if(r.display&&!m.alias&&(!m.ignoredTitle||m.ignoredTitle!==b.suggestion)&&(!r.uncertain||!b.ocrAuto)){
   b.title=r.display
@@ -30,6 +31,7 @@ const stage=(b,m={})=>{
  if(r.circles.length)b.circles=r.circles.slice()
  b.author=(b.authors||[]).join('、')||(b.circles||[]).join('、')
  b.creditSearch=[b.creditSearch,r.original,r.legacyWhere,...(b.authors||[]),...(b.circles||[]),...(r.was||[]).flat()].filter(Boolean).join(' ')
+ fixes.apply(adjustments,r,b,m)
 }
 function classify(b){
  if(b.demo)return

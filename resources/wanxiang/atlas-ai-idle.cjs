@@ -109,5 +109,14 @@ if(require.main===module){
   process.stdout.write('NEXT 0\n')
   return (await it.next()).value==='GO'&&!stopped
  }
- run(permit).then(c=>process.exit(c)).catch(e=>process.exit(['EIO','ENOENT','ENODEV'].includes(e.code)?20:22))
+ const abort=new AbortController()
+ rl.once('close',()=>abort.abort())
+ const daily=async()=>{
+  if(wxRuntime.externalIdle&&wxRuntime.comic&&fs.existsSync(p.join(data,'每日漫画5.json'))){
+   // Reuse the existing background worker's stop/GO protocol. No new service.
+   try{await require('./daily-run51.cjs').idle(wxRuntime,permit,abort.signal)}catch{}
+  }
+  return stopped?23:run(permit)
+ }
+ daily().then(c=>process.exit(c)).catch(e=>process.exit(['EIO','ENOENT','ENODEV'].includes(e.code)?20:22))
 }

@@ -24,7 +24,7 @@ function series(rows){
   if(g.rows.length<2)continue
   const ids=new Set(g.rows.map(b=>parts.get(b.id).num).filter(x=>x!=null))
   if(!g.named&&(!ids.size||ids.size===1&&g.rows.every(b=>parts.get(b.id).num!=null)))continue
-  g.rows.sort((a,b)=>Number(!!a.saga?.omnibus)-Number(!!b.saga?.omnibus)||(parts.get(a.id).num??(ids.has(1)?Infinity:0))-(parts.get(b.id).num??(ids.has(1)?Infinity:0))||collator.compare(a.title,b.title))
+  g.rows.sort((a,b)=>Number(!!parts.get(a.id).extra)-Number(!!parts.get(b.id).extra)||Number(!!a.saga?.omnibus)-Number(!!b.saga?.omnibus)||(parts.get(a.id).num??(ids.has(1)?Infinity:0))-(parts.get(b.id).num??(ids.has(1)?Infinity:0))||(parts.get(a.id).end??Infinity)-(parts.get(b.id).end??Infinity)||collator.compare(a.title,b.title))
   for(const b of g.rows)bases.set(b.id,g)
   groups.push(g)
  }
@@ -33,8 +33,8 @@ function series(rows){
   const g=bases.get(b.id),piece=parts.get(b.id)
   if(!g||!piece)return
   const n=piece.end
-  if(n==null||(!b.saga?.omnibus&&g.rows.filter(x=>!x.saga?.omnibus&&parts.get(x.id).num===piece.num).length>1))return
-  const target=g.rows.filter(x=>!x.saga?.omnibus&&parts.get(x.id).num===n+1)
+  if(n==null||(!b.saga?.omnibus&&g.rows.filter(x=>!x.saga?.omnibus&&parts.get(x.id).num===piece.num&&parts.get(x.id).end===piece.end&&(!piece.unit||!parts.get(x.id).unit||parts.get(x.id).unit===piece.unit)).length>1))return
+  const target=g.rows.filter(x=>!x.saga?.omnibus&&parts.get(x.id).num===n+1&&(!piece.unit||!parts.get(x.id).unit||piece.unit===parts.get(x.id).unit))
   if(target.length===1)return target[0]
  }
  return {groups,bases,next,parts}

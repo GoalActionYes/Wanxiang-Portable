@@ -1,17 +1,26 @@
-# 万象藏馆 5.0
+# 万象藏馆 5.1
 
 在 Windows 10 / 11 x64 上管理本机图片、视频和漫画。解压即可用，无需登录、安装 Billfish 或另装 Node.js。
 
-**[下载 Windows 免安装版](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.0.3/Wanxiang-5.0.3-win-x64.zip)**　[SHA-256 校验文件](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.0.3/Wanxiang-5.0.3-win-x64.zip.sha256)　[发行记录](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.0.3)
+**[下载 Windows 免安装版](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.0/Wanxiang-5.1.0-win-x64.zip)**　[SHA-256 校验文件](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.0/Wanxiang-5.1.0-win-x64.zip.sha256)　[发行记录](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.1.0)
 
 ## 第一次使用
 
-1. 完整解压 **Wanxiang-5.0.3-win-x64.zip** 到一个可写的本地文件夹，运行 **万象藏馆.exe**。GitHub 自动生成的 Source code 压缩包只有源码。
+1. 完整解压 **Wanxiang-5.1.0-win-x64.zip** 到一个可写的本地文件夹，运行 **万象藏馆.exe**。GitHub 自动生成的 Source code 压缩包只有源码。
 2. 给藏馆起名，选择图片、视频、漫画目录中的至少一种。目录可以分开。漫画建议一书一夹，也支持 ZIP、CBZ 和 PDF。视频优先使用 MP4 或 WebM，无法解码时可用系统播放器。
 3. 点「创建并打开」，等待首次索引。首页可直接继续上次欣赏的内容，或从推荐里选一项。新增素材后可以刷新书架、同步图库或刷新视频。
 4. 在窗口顶部「藏馆」菜单切换或新建资料库。需要浏览而不改动原件时，请在左侧「备份与恢复」中开启「原件只读模式」。
 
-## 5.0.3 使用指南
+## 5.1.0 使用指南
+
+### 漫画上新
+
+从「探索首页 → 漫画上新 → 设置」启用。纯净版默认关闭联网检查。打开后按电脑本地日期检查，当天用过的书目会在本机复用。程序关闭且没有运行库内空闲服务时，下次打开再检查。关闭后仍然能读已收录的漫画。
+
+- **追系列**　优先看已收录系列的新卷与可补的缺卷，已有卷和合订范围会参与去重。书名、作者、标签和阅读进度只在本机匹配。不同译名、卷话单位和没有明确编号的书可能无法识别。
+- **逛新书**　启用了兼容书目源的藏馆会优先推荐中文条目。同系列只有外文时也会提示，可在设置里改成只看中文。点「换一批」浏览下一组，忽略后可在设置里撤回。只有点击「原站」才会打开浏览器。书目窗口有限，可能漏掉更新。
+- **开放漫画**　内置 David Revoy 与协作者的 [《小辣椒与萝卜头》](https://www.peppercarrot.com/cn/) 中文公开目录。可以只看书目。打开自动补新后，仅为已收藏该系列或另行勾选「从第 1 话开始追」的藏馆接收下一话。使用[作者开放的中文低分辨率原页](https://www.peppercarrot.com/en/documentation/130_API.html)，保留署名和 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可。每日最多一话，单话上限 48 MiB。
+- **存储与保护**　开放下载进入当前藏馆本机数据目录的「每日收件箱」，整话收齐后才显示。断线后复用已校验的页，同名目录不覆盖。原件只读模式暂停自动收取。个人书目源、上新缓存、收件箱内容不随程序分发。
 
 ### 先看内容
 
@@ -31,7 +40,7 @@
 ### 阅读中看本书标签与同系列
 
 - 阅读时按 **I** 或点「标签 · 系列」。左侧显示整本、单页、导入、书目和推测来源。点标签找其他漫画，点旁边的页码直接看首次标注的位置。按 **T** 仍然只编辑当前页。按 Esc 返回上一层或原页。
-- 选「同系列」看各卷、合订本和进度。卷号与分组依据已有书目，缺卷和归属不明的作品也可以从作者、社团或原作继续找。
+- 选「同系列」看各卷、合订本和进度。合订本有可靠的分话记录时，点「选话」可跳转到对应的起始页。卷号与分组依据已有书目，缺卷和归属不明的作品也可以从作者、社团或原作继续找。
 - 在「漫画馆 → 标签选书」浏览全馆。展开「筛选」，点「包含」「任一组」或「排除」后再选标签。多角色默认取任一，可切到「全部角色」。漫画按整本统计，两个角色可能出现在不同页。筛选可保存，点条件旁的星号可设常用标签。
 - 也可以用「组合输入」，例如 `作品:原神，~黑发，~蓝发，-帽子`。逗号分隔的条件会一起加入当前筛选，两个带 `~` 的发色满足一项即可。同名角色和作者需加分类前缀。英文词组可保留空格。
 - 在「本书标签」旁点「编辑」，添加多个标签时用逗号分开。常见中英文词会合并，如 `pantyhose` 与「连裤袜」。搜「丝袜」会包含连裤袜等子类，打开「精确」后只匹配标签本身。「移除或忽略」里可忽略本书线索、恢复显示或移除手动添加的整本标签。
@@ -110,7 +119,7 @@
 ./Package.ps1 -BaseZip ./Wanxiang-4.0.0-win-x64.zip -OutputDirectory ./dist
 ```
 
-使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs`、`check5-ranking.cjs`、`check501.cjs`、`check502.cjs`、`check502-books.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
+使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs`、`check5-ranking.cjs`、`check501.cjs`、`check502.cjs`、`check502-books.cjs`、`check51.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
 
 ## 早期版本记录
 

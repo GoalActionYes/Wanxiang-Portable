@@ -6,7 +6,7 @@ const I=require('./inventory.cjs'),S=require('./shield5.cjs')
 const files=['原件只读5.json',
  '书架.json','书架.json.bak','单页标签.json','本书标签5.json','智能收藏.json','图库标签顺序.json','图库收藏.json','欣赏进度.json','馆藏关联.json','只读项目.json','我的创作.json',
  '馆藏元数据.sqlite','图库自定义标签.sqlite','图库评分.sqlite','图库角色.sqlite','图库快速整理.sqlite','作品纠正.sqlite',
- '实体书目.json','归档书目.json','识别书名.json','视觉核对.json','投放核对.json','自动归组.json','漫画索引.json','素材索引.json','图库索引.sqlite',
+ '实体书目.json','系列校订5.json','归档书目.json','识别书名.json','视觉核对.json','投放核对.json','自动归组.json','漫画索引.json','素材索引.json','图库索引.sqlite',
  '整理记录.jsonl','自动整理43.json','整理缓存43.sqlite','整理账本5.sqlite','整理偏好5.json','作品别名5.json','暂停自动参考',
  '角色参考.sqlite','角色补充413.sqlite','作品参考46.sqlite','作品参考48.sqlite','作品参考49.sqlite','自动参考410.sqlite','作品参考411.sqlite','作品增强5.sqlite','场景校准412.json'
 ]
