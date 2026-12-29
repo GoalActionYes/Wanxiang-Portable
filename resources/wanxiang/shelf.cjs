@@ -25,7 +25,7 @@ try{
 }
 const catalogFile=p.join(data,'漫画索引.json'),stock=JSON.parse(fs.readFileSync(p.join(wxRuntime.assets,'library.json'),'utf8'))
 const {decorate}=require('./names.cjs'),{readingState,sizes,lengthOf,createPicks}=require('./picks.cjs')
-let topics5,atlas,studio,discover,journey,links5,folded=true,hiddenCopies=new Map()
+let topics5,simple503,atlas,studio,discover,journey,links5,folded=true,hiddenCopies=new Map()
 const editions=require('./editions.cjs'),verifiedPairs=wxRuntime.json('editions.json')
 const resolvePage=(id,name,n)=>editions.remap(hiddenCopies,id,name,n)
 const legacy=new Map(stock.filter(b=>!b.demo&&b.type!=='video'&&b.status!=='unknown').map(b=>[b.id,b.status]))
@@ -117,12 +117,12 @@ let filter='all',nav='home',query='',sort='default',current=null,group='',format
 let drive=null,refreshing=false,sourceHint='',videoBook=null
 const pageSize=72
 icons.art='M3 3h18v18H3z M3 16l6-6 5 5 3-3 4 4 M15 7h1';icons.tags='M3 4h9l9 9-8 8-10-10z M8 8h.1';icons.video='M3 5h13v14H3z M16 10l6-4v12l-6-4z'
-ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'book-topics5.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout42.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout5.css'),'utf8')}</style>
+ui.innerHTML=`<style>${fs.readFileSync(p.join(__dirname,'shelf.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'book-topics5.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout42.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'layout5.css'),'utf8')}${fs.readFileSync(p.join(__dirname,'simple503.css'),'utf8')}</style>
 <div id="home"><aside>
 <div class="brand"><span>${ic('book')}</span>万象藏馆</div><small class="section5">浏览</small><button data-nav="home">${ic("home")}${labels.home}<i></i></button><button id="atlasOpen"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 17 5-6 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.25"/></svg>万象图库<i></i></button><button data-nav="video">${ic("video")}${labels.video}<i></i></button><button data-nav="shelf">${ic("shelf")}${labels.shelf}<i></i></button><button id="links5">${ic("connect")}跨馆浏览</button>
 <small class="section5">我的藏馆</small><button id="projects5">${ic("project")}我的创作</button><button data-nav="heart">${ic("heart")}${labels.heart}<i></i></button><button data-nav="clock">${ic("clock")}${labels.clock}<i></i></button><button data-nav="art">${ic("art")}${labels.art}<i></i></button><button data-nav="tags">${ic("tags")}${labels.tags}<i></i></button><button data-nav="demo">${ic("demo")}${labels.demo}<i></i></button>
 <div class="spacer"></div><small class="section5">管理</small><button id="organize43">${ic("plus")}整理中心</button><button id="openInbox" title="打开漫画投放目录。每本书单独放一个文件夹，也可以放 ZIP、CBZ 或 PDF 文件。">${ic("plus")}新书投放箱</button><button id="archiveReview">归档核对</button><button id="plan5">${ic("disk")}旧库整理</button><button id="inventoryOpen" hidden>${ic("disk")}迁移预览</button><button id="bopen">${ic("clock")}备份与恢复</button><div class="disk">${ic('disk')}<div><b>素材盘 · 漫画</b><div id="drive"></div></div><button id="refresh" title="重新检查目录">${ic('sync')}</button></div>
-<footer>万象藏馆　/　5.0.2</footer></aside>
+<footer>万象藏馆　/　5.0.3</footer></aside>
 <main><header><label>${ic('search')}<input id="q" placeholder="搜索书名、目录或格式" autocomplete="off"><kbd>Ctrl K</kbd></label><button id="titleHub">识别书名</button><button id="add">${ic('plus')}添加漫画</button></header>
 <div id="scroller"><div id="discover" hidden></div><div id="bookShelf"><div id="cross42" hidden></div><div id="modes42" hidden><button data-mode42="fold">系列书架</button><button data-mode42="all">逐卷看</button><button data-mode42="author">作者</button><button data-mode42="circle">社团</button><button data-mode42="fresh">只看未读</button><button data-booktopics="all">标签选书</button></div><div class="section"><h1></h1><span id="num"></span><select id="dim" title="分类方式"><option value="group">按目录</option><option value="series">按系列</option><option value="author">按作者</option><option value="circle">按社团</option><option value="review">按书名来源</option></select><select id="group" title="选择分类"></select><select id="length" title="篇幅"></select><select id="format" title="按格式筛选"><option value="">全部格式</option><option value="images">图片目录</option><option value="archive">ZIP / CBZ</option><option value="pdf">PDF</option></select><button id="reloadFilms" hidden>刷新视频</button><select id="order"><option value="default">默认排序</option><option value="added">最近新增</option><option value="recent">最近阅读</option><option value="title">书名排序</option><option value="pages">页数最多</option></select></div>
 <div id="tabs"></div><div class="pager"></div><div id="grid"></div><div class="pager"></div><div id="credit">Pepper &amp; Carrot　·　David Revoy　·　CC BY 4.0　 /　OpenComic 随附试读作品</div></div><div id="finder" hidden></div></div></main></div>
@@ -421,9 +421,9 @@ function draw(){
  $('#menu').hidden=true;document.title='万象藏馆'
  for(const x of all('aside [data-nav]')){let k=x.dataset.nav;x.classList.toggle('selected',k===nav);x.querySelector('i').textContent=k==='home'?'':k==='art'?[...bookmap.values()].filter(b=>!b.demo).reduce((n,b)=>n+(!b.type?(b.n||0):0),0).toLocaleString('zh-CN'):k==='tags'?finder.size:(k==='video'||k==='heart'?[...books,...films.values()]:books).filter(b=>match(b,k)).length}
  driveText()
- const finding=nav==='tags'||nav==='art';titleHub.hidden=finding||(!roots5.comic&&!shelfBooks().length);if(!finding)showStats()
- const home=nav==='home'&&!query;$('#discover').hidden=!home;$('#bookShelf').hidden=finding||home;if(!home)$('#discover').replaceChildren();$('#finder').hidden=!finding;$('#add').hidden=finding||!roots5.comic
- $('#q').placeholder=nav==='video'?'搜索视频名、文件夹或格式':finding?'搜索标签、文件名或书名':nav==='home'?'搜索图片、视频、漫画、人物和作品':'搜书名、原名、系列、标签或输入「作者：名字」'
+ const finding=nav==='tags'||nav==='art';titleHub.hidden=nav!=='shelf'||(!roots5.comic&&!shelfBooks().length);if(!titleHub.hidden)showStats()
+ const home=nav==='home'&&!query;$('#discover').hidden=!home;$('#bookShelf').hidden=finding||home;if(!home)$('#discover').replaceChildren();$('#finder').hidden=!finding;$('#add').hidden=!['home','shelf'].includes(nav)||!roots5.comic
+ $('#q').placeholder=nav==='video'?'搜索视频名、文件夹或格式':finding?'搜索标签、文件名或书名':nav==='home'?'搜索图片、视频、漫画、人物和作品':'搜索书名、作者、系列或标签'
  if(finding){watcher.disconnect();wanted.clear();stopThumbs();finder.draw(query);return}
  finder.pause()
 
@@ -447,6 +447,7 @@ function draw(){
  const fold=nav==='shelf'&&folded&&!query&&filter==='all'&&!group&&!format&&lengthFilter==='all'&&dimension==='group'
  if(fold)pool=bundle(pool)
  $('#num').textContent=pool.length+(fold?' 项':(nav==='video'?' 个'+(filmIssue?(films.size?' · 离线目录，播放需连接磁盘':' · 视频目录未连接'):filmBusy?' · 读取中':''):nav==='heart'?' 项':' 本'))
+ simple503?.refresh({nav,dimension,group,format,lengthFilter,fold})
  $('#order').hidden=nav==='video'
  $('#credit').hidden=nav!=='demo'
  lastPage=Math.max(1,Math.ceil(pool.length/pageSize));pageNum=Math.max(1,Math.min(pageNum,lastPage))
@@ -841,7 +842,7 @@ ui.addEventListener('click',e=>{
 })
 $('#scroller').onscroll=()=>$('#menu').hidden=true
 window.addEventListener('keydown',e=>{
- if(topics5?.key(e))return
+ if(simple503?.key(e)||topics5?.key(e))return
  if(plan5.visible||vault5.open||links5?.open||projects5.open||inventoryDialog.open||sortingDialog.open)return
  if(reader.removing){e.stopImmediatePropagation();e.preventDefault();return}
  if(atlas?.key(e))return
@@ -922,6 +923,9 @@ if(roots5.image&&!fs.existsSync(p.join(data,'图库索引.sqlite'))){
  $('#atlasOpen i').textContent='索引中'
  setTimeout(()=>{if(!fs.existsSync(p.join(data,'图库索引.sqlite')))atlas.sync()},950)
 }
+simple503=require('./simple503.cjs')({ui,$,all,clearBook:()=>{
+ dimension='group';group=format='';lengthFilter='all';options();redraw()
+}})
 options();draw();if(wxRuntime.legacy&&books.length){drive=wxRuntime.online('comic');driveText();setTimeout(()=>syncCatalog(false),30000)}else syncCatalog(false)
 if(protect)tell('书架文件读取异常，已暂停保存，原记录未被覆盖')
 }

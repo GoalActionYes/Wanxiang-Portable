@@ -13,7 +13,7 @@ module.exports=function({$,info,tiles,send,tell,refresh,permitted,recycleShell})
  function paint(){
   $('#atBatchCompare').disabled=chosen.size<2
   bar.hidden=!picking;toggle.classList.toggle('on',picking)
-  toggle.textContent=picking?'退出整理':'整理'
+  toggle.textContent=picking?'退出整理':'批量整理'
   $('#atBatch span').textContent='已选 '+chosen.size+' 张'
   $('#atBatchTags').disabled=!chosen.size
   $('#atBatchDelete').disabled=!chosen.size

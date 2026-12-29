@@ -11,7 +11,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  <div class="atRow" id="atTools"><button id="atGroup42" title="将含 3 至 500 张图片的子文件夹合为图集">图集</button><button id="atSingle42">单图</button><button id="atExit42" hidden>返回图集</button><button id="atResume42" hidden>继续</button><h1>万象图库</h1><span id="atCount"></span>
  <button id="atAll" class="on">全部图片</button><button id="atFav">${ic('heart')} 收藏 <span></span></button>
  <div class="spacer"></div>
- <button id="atCompare" title="对比当前列表，或先点整理勾选两张以上">双图对比</button><button id="atQuick" title="按当前筛选顺序逐张整理">快速整理</button><button id="atTidy" title="勾选多张图片，确认后移入 Windows 回收站">整理</button><button id="atPanelSwitch" aria-controls="atPanel" aria-expanded="true" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></svg>标签栏</button>
+ <button id="atCompare" title="对比当前列表，或先点整理勾选两张以上">双图对比</button><button id="atQuick" title="按当前筛选顺序逐张整理">快速整理</button><button id="atTidy" title="勾选多张图片，确认后移入 Windows 回收站">批量整理</button><button id="atPanelSwitch" aria-controls="atPanel" aria-expanded="true" class="on"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16"/></svg>标签栏</button>
  <select id="atRating" aria-label="按评分筛选"><option value="">全部评分</option><option value="any">有评分</option><option value="5">★ 5 星</option><option value="4+">★ 4 星及以上</option><option value="3+">★ 3 星及以上</option><option value="4">仅 4 星</option><option value="3">仅 3 星</option><option value="2">仅 2 星</option><option value="1">仅 1 星</option><option value="none">未评分</option></select>
  <select id="atMode" aria-label="图片类型"><option value="">全部类型</option><option value="wide">横图</option><option value="high">竖图</option><option value="gif">GIF 动图</option><option value="references" hidden>角色参考图</option><option value="review">角色待核对</option><option value="automatic">自动角色</option><option value="accepted">已确认角色</option><option value="rejected">已排除角色</option><option value="untag">无单图标签</option></select>
  <select id="atSort" aria-label="排序"><option value="recent">最近新增</option><option value="character" hidden>按角色排列</option><option value="rating">高分优先</option><option value="old">最早新增</option><option value="name">按路径</option></select>
@@ -203,7 +203,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  }
  function favUI(){
   $('#atFav span').textContent=fmt(fav.size)
-  $('#atFav').classList.toggle('on',liked);$('#atAll').classList.toggle('on',!liked)
+  $('#atFav').setAttribute('aria-pressed',String(liked));$('#atFav').classList.toggle('on',liked);$('#atAll').classList.toggle('on',!liked)
  }
  function toggle(id){
   const r=info.get(id)
@@ -607,7 +607,10 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  }
  function layout(hold){
   const old=hold?Math.min(ids.length-1,first(scroll.scrollTop)):0
-  const w=lastWidth=wall.clientWidth,gap=12,cols=Math.max(1,Math.floor((w+gap)/(Number($('#atSize').value)+gap)))
+  const w=lastWidth=wall.clientWidth,gap=12,size=Number($('#atSize').value)
+  // The default setting still fits two columns beside the tag panel.
+  const minCols=w>=340&&size<=210?2:1
+  const cols=Math.max(minCols,Math.floor((w+gap)/(size+gap)))
   width=Math.floor((w-gap*(cols-1))/cols)
   const col=new Float64Array(cols)
   ys=new Float64Array(ids.length);xs=new Uint16Array(ids.length);hs=new Uint16Array(ids.length)
@@ -951,7 +954,7 @@ module.exports=function({ui,$,all,ic,esc,tell,launchJob,data,fullScreen,pause,re
  for(const s of all('#atlas select'))if(!['atKind','atNewKind'].includes(s.id))s.onchange=query
  refMode.onchange=()=>refMode.value==='references'?refBrowse(true):query()
  search.oninput=e=>{leaveAI();clearTimeout(debounce);if(!e.isComposing)debounce=setTimeout(query,240)}
- $('#atFav').onclick=()=>{liked=true;favUI();reset()}
+ $('#atFav').onclick=()=>{liked=!liked;favUI();query()}
  $('#atAll').onclick=()=>{liked=false;favUI();reset()}
  $('#atClear').onclick=reset;$('#atSync').onclick=sync
  window.addEventListener('beforeunload',()=>{killAI();stop();if(builder)builder.kill()})
