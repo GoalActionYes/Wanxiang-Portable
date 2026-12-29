@@ -14,7 +14,7 @@ function prepare(c,skip,allow=()=>true,refs=W.reference(c,skip),pack=L.load(c,sk
  const count=new Map()
  for(const x of pack.anime)count.set(x.name,(count.get(x.name)||0)+1)
  const titles=new Set([...count].filter(([,n])=>n>=4).map(([name])=>name))
- return {refs,games,animation,anime:pack.anime.filter(x=>titles.has(x.name)),titles}
+ return {sceneWeights:require('./scene412.cjs').weights(c),refs,games,animation,anime:pack.anime.filter(x=>titles.has(x.name)),titles}
 }
 function build(parts,personal=[],scope='auto'){
  const {refs,games,animation,anime,titles}=parts
@@ -26,7 +26,8 @@ function build(parts,personal=[],scope='auto'){
  const show=canAnime&&scope!=='game'?F.build(anime,animation,personal.filter(animeRow)):null
  if(!game&&!show)throw Error('当前范围内参考作品不足，请先完成图库分析或切换识别范围')
  const compare=game&&show&&require('./route47.cjs').build(parts,personal)
- const predict=(bytes,z,id)=>{
+ const scenes=require('./scene412.cjs')
+ const predict=(bytes,z,id,light=false)=>{
   const a=show?.(bytes,z,id,true),g=game?.(bytes,z,id,true)
   let lead=compare?compare(bytes,z,a,g):0
   // Only resolve close calls when the visual and character matches concur.
@@ -37,8 +38,11 @@ function build(parts,personal=[],scope='auto'){
   const kind=anim?'动漫':'游戏',alternate=anim?'游戏':'动漫'
   const uncertain=!!other&&!first.exact&&Math.abs(lead)<1.45
   const cross=uncertain&&other.gap>.04&&!first.role
-  return {...first,kind,uncertain,third:uncertain?(cross?first.second:other.name):(first.minority||''),thirdKind:cross||!uncertain?kind:alternate,second:cross?other.name:first.second,secondKind:cross?alternate:kind,
+  const match=light?null:scenes.scene(bytes,a,g,parts.sceneWeights)
+  const {visual,...base}=first
+  const result={...base,kind,uncertain,third:uncertain?(cross?first.second:other.name):(first.minority||''),thirdKind:cross||!uncertain?kind:alternate,second:cross?other.name:first.second,secondKind:cross?alternate:kind,
    high:first.exact||first.high&&(!other||Math.abs(lead)>1.6)}
+  return scenes.combine(result,match)
  }
  predict.hasRoles=!!(game&&(games.unlabelled.length||games.characters.some(x=>x.z))||show&&animation.characters.some(x=>x.z)||personal.some(x=>x.z))
  return predict

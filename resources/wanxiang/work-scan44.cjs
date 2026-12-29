@@ -22,8 +22,12 @@ process.once('message',async payload=>{
   const cache=require('./pixels48.cjs').cache(c)
   const full=!!(!payload.lite&&rank.hasRoles&&ccip.available())
   const {encode}=require('./vision-core.cjs')
+  const T=require('./letters412.cjs'),S=require('./scene412.cjs')
+  const canRead=!payload.lite&&T.available()
+  const catalog=new Map([...parts.refs.map(r=>[r.name,'游戏']),...[...parts.titles].map(t=>[t,'动漫'])])
+  const key=require('crypto').createHash('sha256').update(JSON.stringify([...catalog].sort())).digest('hex')
   const extra=[...parts.games.unlabelled,...parts.animation.characters].filter(x=>x.automatic)
-  send({coverage:true,added:extra.length,expandedTitles:new Set(extra.map(x=>x.work)).size,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
+  send({coverage:true,canRead,scene:!payload.lite,added:extra.length,expandedTitles:new Set(extra.map(x=>x.work)).size,anime:parts.titles.size,games:new Set(parts.refs.map(x=>x.name)).size,roles:full})
   let count=0
   for(const x of entries){
    let result
@@ -43,7 +47,18 @@ process.once('message',async payload=>{
     }
     if(!prior.v||z&&!prior.z)cache.put(id,v,z)
     else if(!full||z)hits++
-    result={...rank(v,z,id),id,v:v.toString('base64'),z:z?Buffer.from(z.buffer,z.byteOffset,z.byteLength).toString('base64'):''}
+    let choice=rank(v,z,id,!!payload.lite)
+    if(canRead&&S.wantsText(choice)){
+     try{
+      let work=cache.word(id,key)
+      if(work===undefined){
+       work=(await T.read(bytes,catalog.keys())).work
+       cache.rememberWord(id,key,work)
+      }
+      choice=S.applyText(choice,work,catalog)
+     }catch{ /* OCR is optional. Keep the image prediction. */ }
+    }
+    result={...choice,id,v:v.toString('base64'),z:z?Buffer.from(z.buffer,z.byteOffset,z.byteLength).toString('base64'):''}
    }catch{}
    send({index:x.index,count:++count,result})
    await new Promise(ok=>setTimeout(ok,65))

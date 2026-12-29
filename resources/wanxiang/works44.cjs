@@ -117,7 +117,7 @@ function model(refs,cache){
    const avg=best.slice(0,5).reduce((a,b)=>a+b,0)/Math.min(best.length,5)
    const similarity=best[0],support=best[2],population=Math.log(rows.length/100)
    const score=.52*similarity+.48*avg+.16*dot(centered,center)-.012*population+.055*dot(centered,weights)
-   scores.push({name,score,similarity,support,...(details==='route'?{neighbors:best}:{})})
+   scores.push({name,score,similarity,support,...(details?{neighbors:best}:{})})
   }
   scores.sort((a,b)=>b.score-a.score)
   const [a,b2]=scores,gap=a.score-b2.score
