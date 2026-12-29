@@ -1,6 +1,6 @@
 'use strict'
 const O=require('./online-shelf512.cjs'),S=require('./daily-store51.cjs')
-module.exports=function({ui,pane,top,prefs,mode,swap,body,title,reload,msg,say,node,button,data,library,commit,choose,lookup,books,openBook,trial,onTrial,backToDaily}){
+module.exports=function({ui,pane,top,prefs,mode,swap,body,title,reload,msg,say,node,button,data,library,commit,choose,lookup,books,openBook,trial,onTrial,onSaved,backToDaily}){
  const launcher=button('在线书架','online')
  top.insertBefore(launcher,prefs)
  const shelf=ui.querySelector('[data-online512]')
@@ -40,7 +40,7 @@ module.exports=function({ui,pane,top,prefs,mode,swap,body,title,reload,msg,say,n
  function write(cmd,k,r,added){
   const current=library(),next=O.mutate(current,cmd,k,r)
   if(next!==current&&!commit(next,added))throw Error('save')
-  refresh();update()
+  refresh();update();onSaved?.()
  }
  const preview=require('./trial-view512.cjs')({ui,node,button,bridge:trial,listen:onTrial,data,has:k=>!!entry(k),
   keep:r=>{
@@ -238,5 +238,5 @@ module.exports=function({ui,pane,top,prefs,mode,swap,body,title,reload,msg,say,n
   return true
  }
  pane.addEventListener('cancel',e=>{if(active&&linking){e.preventDefault();leave()}})
- return {key:preview.key,reset,show,header,refresh,handle,offer,display,get active(){return active},get preview(){return preview.open}}
+ return {play:preview.play,key:preview.key,reset,show,header,refresh,handle,offer,display,get active(){return active},get preview(){return preview.open}}
 }

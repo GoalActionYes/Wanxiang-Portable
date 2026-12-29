@@ -1,5 +1,5 @@
 'use strict'
-module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films,lookup,loadFilms,openFilm,visible,studio,showDaily})=>{
+module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,films,lookup,loadFilms,openFilm,visible,studio,showDaily,showCovers})=>{
  const p=require('path'),host=$('#discover')
  let albums={},pics=[],cards=[],work=[],hero=0,batch=0,queryTask,loaded=false,time=0, latest,context
  let projects=[]
@@ -90,7 +90,13 @@ module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,f
    top='<div class="firstRun5"><small>万象藏馆　 /　 5.0</small><h2>从你的收藏开始</h2><p>'+hint+'</p>'+(cfg.image?'<button data-gallery5>打开图库　›</button>':'')+'<button data-browse5>跨馆浏览　›</button>'+daily+'</div>'
   }
   if(!top&&daily)top='<div class="jHeading"><h2>今日推荐</h2>'+daily+'</div>'
-  node.innerHTML=top+list('继续欣赏',ordered.slice(0,4))+'<div class="jHeading"><h2>作品直达</h2><button data-browse5>浏览作品与人物 ›</button></div><div class="jWork">'+work.map((w,i)=>'<button data-work42="'+i+'" class="'+(journey.state.pins.includes(w)?'pinned5':'')+'">'+(journey.state.pins.includes(w)?'★　':'')+esc(w)+'</button>').join('')+'</div>'+list(pics.length&&videos.length?'图库与影厅精选':pics.length?'图库精选':'影厅选片',[...rotate(pics,batch,pics.length&&!videos.length?4:2).map(pic),...rotate(selection,batch*2,videos.length&&!pics.length?4:2).map(film)])
+  const content=top+list('继续欣赏',ordered.slice(0,4))+'<div class="jHeading"><h2>作品直达</h2><button data-browse5>浏览作品与人物 ›</button></div><div class="jWork">'+work.map((w,i)=>'<button data-work42="'+i+'" class="'+(journey.state.pins.includes(w)?'pinned5':'')+'">'+(journey.state.pins.includes(w)?'★　':'')+esc(w)+'</button>').join('')+'</div>'+list(pics.length&&videos.length?'图库与影厅精选':pics.length?'图库精选':'影厅选片',[...rotate(pics,batch,pics.length&&!videos.length?4:2).map(pic),...rotate(selection,batch*2,videos.length&&!pics.length?4:2).map(film)])
+  // Keep the rail in the DOM when the other galleries finish loading.
+  const keep=node.firstElementChild
+  if(keep?.classList.contains('wxRail513')){
+   while(keep.nextSibling)keep.nextSibling.remove()
+   node.insertAdjacentHTML('beforeend',content)
+  }else node.innerHTML=content
   node.querySelectorAll('[data-go42]').forEach(e=>{
    const x=cards[e.dataset.go42]
    if(x.type==='漫画'&&!x.img){
@@ -103,6 +109,7 @@ module.exports=({links5,$,esc,peek,status,cover,url,fs,atlas,journey,launchJob,f
     if(t!==e)e.classList.add('movieCard')
    }
   })
+  if(cfg.comic&&showCovers)showCovers(node)
   node.onclick=e=>{
    const el=e.target.closest('button');if(!el)return
    e.stopPropagation()

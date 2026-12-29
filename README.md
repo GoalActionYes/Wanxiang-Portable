@@ -1,28 +1,34 @@
-# 万象藏馆 5.1.2
+# 万象藏馆 5.1.3
 
 在 Windows 10 / 11 x64 上管理本机图片、视频和漫画。解压即可用，无需登录、安装 Billfish 或另装 Node.js。
 
 **[下载 Windows 5.1.1 免安装版](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.1/Wanxiang-5.1.1-win-x64.zip)**　[SHA-256 校验文件](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.1/Wanxiang-5.1.1-win-x64.zip.sha256)　[发行记录](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.1.1)
 
-**[5.1.2 增量更新](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.2/Wanxiang-5.1.1-to-5.1.2-win-x64.zip)**　[更新说明与校验值](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.1.2)
+**[5.1.3 增量更新](https://github.com/GoalActionYes/Wanxiang-Portable/releases/download/v5.1.3/Wanxiang-5.1.1-to-5.1.3-win-x64.zip)**　[更新说明与校验值](https://github.com/GoalActionYes/Wanxiang-Portable/releases/tag/v5.1.3)
 
-首次下载需要免安装版和增量包。已用 5.1.1 的用户只需增量包。
+首次下载需要免安装版和增量包。已用 5.1.1 或 5.1.2 的用户只需增量包。
 
 ## 第一次使用
 
-1. 完整解压 **Wanxiang-5.1.1-win-x64.zip** 到一个可写的本地文件夹。退出万象藏馆，将 5.1.2 增量包中的 **resources** 文件夹和 README.md 解压到 **万象藏馆.exe** 所在目录，合并并替换同名程序文件，然后重新打开。GitHub 自动生成的 Source code 压缩包只有源码。
+1. 完整解压 **Wanxiang-5.1.1-win-x64.zip** 到一个可写的本地文件夹。退出万象藏馆，将 5.1.3 增量包中的 **resources** 文件夹和 README.md 解压到 **万象藏馆.exe** 所在目录，合并并替换同名程序文件，然后重新打开。GitHub 自动生成的 Source code 压缩包只有源码。
 2. 给藏馆起名，选择图片、视频、漫画目录中的至少一种。目录可以分开。漫画建议一书一夹，也支持 ZIP、CBZ 和 PDF。视频优先使用 MP4 或 WebM，无法解码时可用系统播放器。
 3. 点「创建并打开」，等待首次索引。首页可直接继续上次欣赏的内容，或从推荐里选一项。新增素材后可以刷新书架、同步图库或刷新视频。
 4. 在窗口顶部「藏馆」菜单切换或新建资料库。需要浏览而不改动原件时，请在左侧「备份与恢复」中开启「原件只读模式」。
 
-## 5.1.2 使用指南
+## 5.1.3 使用指南
+
+### 首页选漫画
+
+启用兼容书目源后，在「探索首页 → 漫画上新 → 设置」勾选「昨日榜」和「在探索首页显示日榜封面」。首页顶部会按原榜名次展示最多 9 本中文漫画的封面。宽窗口一排看完，窄窗口用箭头、滚轮或触控板横向浏览。点封面直接在馆内试读，按 Esc 回到原来的位置。收藏后，封面会显示「已加入」。
+
+「更多上新」可以查看系列更新、其他新作和设置。关闭首页封面后入口会恢复为「漫画上新」。启用时程序会向来源的图片服务请求小图，每个藏馆只缓存一批，最多 9 张。封面获取失败时可点书名试读，网络中断时可查看本机已有的封面。
 
 ### 馆内试读和在线书架
 
-1. 在「探索首页 → 漫画上新」点 **试读**。支持试读的作品会在馆内打开原站页面。日榜可用「上一本」「下一本」逐本查看。左右键翻页，Esc 返回原来的列表。试读不会自动收藏，也不计入本地阅读进度。
+1. 点首页封面，或在「漫画上新」列表中点 **试读**。支持试读的作品会在馆内打开原站页面。日榜可用「上一本」「下一本」逐本查看。左右键翻页，Esc 返回原来的位置。试读不会自动收藏，也不计入本地阅读进度。
 2. 喜欢时点 **加入在线书架**。在「漫画馆 → 在线书架」能按书名和作者查找。在线书架随本地书架备份，换榜和关闭每日更新都不会移除书目。重新阅读需要网络和原订阅源仍可用。
 3. 收到本地版后点 **关联本地**，可搜索已收录的书，也可以选图片文件夹、ZIP、CBZ 或 PDF。未收录的漫画会从原位置接入。之后点「本地阅读」使用原阅读器。更多菜单中可更换或解除关联、移出在线书架。本地文件和阅读进度均会保留。
-4. 试读只在点选后请求原站和对应图片服务，使用隔离的临时会话，不接管系统浏览器的登录状态。图片失败时可重试或换一本。原站的访问限制、下架、登录要求和网络状况可能影响显示。程序不代为登录、购买或批量下载正文。
+4. 试读正文只在点选后加载，使用隔离的临时会话，不接管系统浏览器的登录状态。图片失败时可重试或换一本。原站的访问限制、下架、登录要求和网络状况可能影响显示。程序不代为登录、购买或批量下载正文。
 
 纯净版不附带任何个人书架、订阅源或来源账号。日榜需要自己的兼容书目源。
 
@@ -134,7 +140,7 @@
 ./Package.ps1 -BaseZip ./Wanxiang-4.0.0-win-x64.zip -OutputDirectory ./dist
 ```
 
-使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs`、`check5-ranking.cjs`、`check501.cjs`、`check502.cjs`、`check502-books.cjs`、`check51.cjs`、`check511.cjs`、`check512.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
+使用运行包内 `resources/runtime/node.exe` 运行 `check412.cjs`、`check413.cjs`、`check5.cjs`、`check5-edge.cjs`、`check5-ranking.cjs`、`check501.cjs`、`check502.cjs`、`check502-books.cjs`、`check51.cjs`、`check511.cjs`、`check512.cjs`、`check513.cjs` 和 `resources/wanxiang/inventory.test.cjs`。测试使用隔离样本。
 
 ## 早期版本记录
 

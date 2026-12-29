@@ -46,7 +46,7 @@ function merge(entries,raw,at){
   if(!title||!safeText([title,r.title_jpn,...r.tags].join(' ')))continue
   const tags=r.tags.map(D.clean).filter(x=>x&&x.length<=95).slice(0,100)
   const zh=tags.some(t=>/^language:chinese$/i.test(t))||/\[(?:chinese|中文|汉化|漢化|中[国國]翻[译訳譯])|[汉漢]化[組组]/i.test(title)
-  result.push({id,rank:ref.rank,title:title.slice(0,480),tags,zh,date:at})
+  result.push({id,rank:ref.rank,title:title.slice(0,480),tags,zh,date:at,...(typeof r.thumb==='string'&&r.thumb.length<=230&&/^https:\/\/ehgt\.org\/[a-zA-Z0-9._\/-]+$/.test(r.thumb)?{thumb:r.thumb}:{})})
  }
  if(!matched)throw Error('format')
  return result

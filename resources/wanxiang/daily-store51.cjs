@@ -45,7 +45,7 @@ function settings(data){
   raw=read(data,prefsName,65536)
   if(raw&&(raw.version!==1||typeof raw.enabled!=='boolean'))throw Error('prefs')
  }catch{return {version:1,enabled:false,blocked:true,mute:[],source:null}}
- return {version:1,enabled:raw?.enabled===true,feed:!!source&&source.key===raw?.feedKey,board:!!source&&source.key===raw?.feedKey&&source.key===raw?.boardKey,source,free:raw?.free!==false,chineseOnly:raw?.chineseOnly===true,follow:raw?.follow===true,auto:raw?.auto===true,
+ return {version:1,enabled:raw?.enabled===true,feed:!!source&&source.key===raw?.feedKey,board:!!source&&source.key===raw?.feedKey&&source.key===raw?.boardKey,posters:!!source&&raw?.posterKey===source.key,source,free:raw?.free!==false,chineseOnly:raw?.chineseOnly===true,follow:raw?.follow===true,auto:raw?.auto===true,
   mute:Array.isArray(raw?.mute)?raw.mute.filter(x=>typeof x==='string'&&x.length<=48).slice(-600):[]}
 }
 function change(data,values){
@@ -55,6 +55,7 @@ function change(data,values){
  for(const k of ['enabled','free','auto','chineseOnly','follow'])next[k]=typeof values[k]==='boolean'?values[k]:!!old[k]
  next.feedKey=old.source&&(values.feed??old.feed)?old.source.key:''
  if(next.feedKey&&(values.board??old.board))next.boardKey=next.feedKey
+ if(next.feedKey&&(values.posters??old.posters))next.posterKey=next.feedKey
  if(next.enabled&&!next.feedKey&&!next.free)throw Error('source')
  next.mute=values.undo?old.mute.slice(0,-1):values.ignore?[...new Set(old.mute.concat(values.ignore))].slice(-600):old.mute
  atomic(data,prefsName,next)
